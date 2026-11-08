@@ -1,21 +1,9 @@
-# Git Hooks
+# Git 钩子
 
-## Pre-commit Hook
+启用方式：
 
-This pre-commit hook performs automatic checks before finalizing your commit.
+`````````sh
+git config core.hooksPath .githooks
+`````````
 
-### Usage Instructions
-
-To use this pre-commit hook:
-
-1. Make the hook executable if it isn't already:
-   ```bash
-   chmod +x .githooks/pre-commit
-   ```
-
-2. Configure Git to use the hooks in the .githooks directory:
-   ```bash
-   git config core.hooksPath .githooks
-   ```
-
-3. The hook will automatically run when you execute `git commit`
+pre-commit 只做两件事：moon fmt --check，以及 python tools/fixture_check.py（重新生成 fixture 并与测试内嵌字节比对哈希）。它不跑测试——测试由 CI 的 test 作业在三个后端上跑。

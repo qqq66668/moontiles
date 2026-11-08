@@ -4,3 +4,10 @@ target/
 target
 .mooncakes/
 .moonagent/
+
+# Python 工具产物
+__pycache__/
+*.pyc
+# 临时瓦片库（fixture 以十六进制内嵌在测试里，不入库）
+*.mbtiles
+*.pmtiles
