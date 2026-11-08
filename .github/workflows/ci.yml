@@ -1,35 +1,68 @@
-name: CI
+name: ci
 
 on:
   push:
   pull_request:
 
 jobs:
-  check:
+  gate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install MoonBit
+      - name: 安装 MoonBit
         run: |
           curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
-          echo "$HOME/.moon/bin" >> $GITHUB_PATH
-      - name: Verify install
-        run: "$HOME/.moon/bin/moon version --all"
-      - name: Toolchain
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: 工具链自检
         run: moon version --all
-      - name: Update registry index
+      - name: 拉取注册表索引
         run: moon update
-      - name: Format check
+      - name: 格式门禁
         run: moon fmt --check
-      - name: Check
+      - name: 类型检查（警告即失败）
         run: moon check --target wasm-gc --deny-warn
-      - name: Build
+      - name: 构建
         run: moon build --target wasm-gc
-      - name: Test wasm-gc
-        run: moon test --target wasm-gc
-      - name: Test js
-        run: moon test --target js
-      - name: Test native
-        run: moon test --target native
-      - name: Mutation check
+
+  test:
+    needs: gate
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [wasm-gc, js, native]
+    steps:
+      - uses: actions/checkout@v4
+      - name: 安装 MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: 拉取注册表索引
+        run: moon update
+      - name: 测试 ${{ matrix.target }}
+        run: moon test --target ${{ matrix.target }}
+
+  formats:
+    needs: gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 安装 MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: 拉取注册表索引
+        run: moon update
+      - name: 命令行端到端断言
+        run: |
+          moon run cmd/moontiles --target wasm-gc > demo.out
+          grep -q "spec version3" demo.out
+          grep -q "root entries1" demo.out
+          grep -q "tile length2" demo.out
+          grep -q "metadata pairs2" demo.out
+          grep -q "format=png" demo.out
+          grep -q "tile length4" demo.out
+      - name: fixture 溯源校验
+        run: python3 tools/fixture_check.py
+      - name: 变异验证
         run: python3 tools/mutation_check.py

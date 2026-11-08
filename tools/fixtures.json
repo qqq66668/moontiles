@@ -1,0 +1,105 @@
+{
+  "note": "内嵌 fixture 清单：由 python tools/fixture_check.py --bootstrap 生成，勿手改",
+  "page_size": 512,
+  "sqlite_version": "3.50.4",
+  "entries": [
+    {
+      "file": "cmd/moontiles/main.mbt",
+      "index": 0,
+      "bytes": 218,
+      "sha256": "32d4655acf2aa029dbb415bd267902ab5e4f7dfe2ba7f38801a571c23b0b53b0",
+      "generator": null
+    },
+    {
+      "file": "cmd/moontiles/main.mbt",
+      "index": 1,
+      "bytes": 1536,
+      "sha256": "0ec2342d88513388a1c75410150b6476c2e6c4d98cce1e9b471e89d58239af46",
+      "generator": "cli_demo"
+    },
+    {
+      "file": "mbtiles/mbtiles_test.mbt",
+      "index": 0,
+      "bytes": 1536,
+      "sha256": "39ded3cb7c03c4c90645e19832841e5048ef5ac2fa369eb967c7b64452bdd424",
+      "generator": "metadata_and_tiles"
+    },
+    {
+      "file": "mbtiles/tile_test.mbt",
+      "index": 0,
+      "bytes": 1536,
+      "sha256": "6423560abc01dddd60c5a84f05a67bf59d660b172a412185983f8133ae2dd778",
+      "generator": "tiles"
+    },
+    {
+      "file": "pmtiles/file_test.mbt",
+      "index": 0,
+      "bytes": 218,
+      "sha256": "32d4655acf2aa029dbb415bd267902ab5e4f7dfe2ba7f38801a571c23b0b53b0",
+      "generator": null
+    },
+    {
+      "file": "pmtiles/pmtiles_test.mbt",
+      "index": 0,
+      "bytes": 127,
+      "sha256": "c0bed106dd919171b9c14f53d5f5fae4c36d9028ed66d47a2a3d2d1f19b820b4",
+      "generator": null
+    },
+    {
+      "file": "pmtiles/pmtiles_test.mbt",
+      "index": 1,
+      "bytes": 127,
+      "sha256": "75ee75d7cf800684503804913a6a19f35af2ba0656928581e97327d5c10de83a",
+      "generator": null
+    },
+    {
+      "file": "pmtiles/pmtiles_test.mbt",
+      "index": 2,
+      "bytes": 127,
+      "sha256": "6b2f08febc59ab239aa207b818db378b8bb759a4c975ed36c1a9fbc8c7bed898",
+      "generator": null
+    },
+    {
+      "file": "pmtiles/pmtiles_test.mbt",
+      "index": 3,
+      "bytes": 127,
+      "sha256": "719bf9e0fe25fd12ae1900e5cdbbabe5d4513b7104dff7ab4e5e86c4846133ae",
+      "generator": null
+    },
+    {
+      "file": "pmtiles/pmtiles_test.mbt",
+      "index": 4,
+      "bytes": 127,
+      "sha256": "76130c6f1fe82abcb6f11354ae59b6a212bee95e2503b9bbbe926604434c434f",
+      "generator": null
+    },
+    {
+      "file": "sqlite/btree_test.mbt",
+      "index": 0,
+      "bytes": 512,
+      "sha256": "d08591f836d498de1163d4c0bc0c4fe24e31c87468e509e5697261a031469766",
+      "generator": null
+    },
+    {
+      "file": "sqlite/real_overflow_test.mbt",
+      "index": 0,
+      "bytes": 4096,
+      "sha256": "e6530110bfafb59f9a84dd4e16180663d1ab47b46cd8454b5bd2a5611294d2b6",
+      "generator": "real_overflow"
+    },
+    {
+      "file": "sqlite/rows_test.mbt",
+      "index": 0,
+      "bytes": 1024,
+      "sha256": "37f4a08b6bf234b56a53786a5a2c0ea53828be7759c6ecdbe215d49886d88549",
+      "generator": "metadata_only"
+    },
+    {
+      "file": "sqlite/sqlite_test.mbt",
+      "index": 0,
+      "bytes": 100,
+      "sha256": "239237e08f897d2aca404ee4cdc764705e36f0ea5fdaafd903f2d91977b23a02",
+      "generator": null
+    }
+  ]
+}
