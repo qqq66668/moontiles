@@ -2,7 +2,7 @@
 package "qqq66668/moontiles/pmtiles"
 
 // Values
-pub fn compression_name(Int) -> String
+pub fn compression_name(Int32) -> String
 
 pub fn decode_directory(Bytes) -> Result[Array[Entry], String]
 
@@ -14,24 +14,24 @@ pub fn find_entry(Array[Entry], UInt64) -> FoundTile?
 
 pub fn gunzip(Bytes) -> Result[Bytes, String]
 
-pub fn header_size() -> Int
+pub fn header_size() -> Int32
 
 pub fn parse_header(Bytes) -> Result[Header, String]
 
-pub fn slice_bytes(Bytes, Int, Int) -> Result[Bytes, String]
+pub fn slice_bytes(Bytes, Int32, Int32) -> Result[Bytes, String]
 
-pub fn tile_type_name(Int) -> String
+pub fn tile_type_name(Int32) -> String
 
-pub fn u64_from_int(Int) -> UInt64
+pub fn u64_from_int(Int32) -> UInt64
 
-pub fn u64_to_int(UInt64) -> Int
+pub fn u64_to_int(UInt64) -> Int32
 
 // Errors
 
 // Types and methods
 pub struct CountVarint {
-  value : Int
-  next : Int
+  value : Int32
+  next : Int32
 }
 
 pub struct Entry {
@@ -49,7 +49,7 @@ pub struct FoundTile {
 }
 
 pub struct Header {
-  spec_version : Int
+  spec_version : Int32
   root_dir_offset : UInt64
   root_dir_length : UInt64
   metadata_offset : UInt64
@@ -62,18 +62,18 @@ pub struct Header {
   tile_entries_count : UInt64
   tile_contents_count : UInt64
   clustered : Bool
-  internal_compression : Int
-  tile_compression : Int
-  tile_type : Int
-  min_zoom : Int
-  max_zoom : Int
-  min_lon_e7 : Int
-  min_lat_e7 : Int
-  max_lon_e7 : Int
-  max_lat_e7 : Int
-  center_zoom : Int
-  center_lon_e7 : Int
-  center_lat_e7 : Int
+  internal_compression : Int32
+  tile_compression : Int32
+  tile_type : Int32
+  min_zoom : Int32
+  max_zoom : Int32
+  min_lon_e7 : Int32
+  min_lat_e7 : Int32
+  max_lon_e7 : Int32
+  max_lat_e7 : Int32
+  center_zoom : Int32
+  center_lon_e7 : Int32
+  center_lat_e7 : Int32
 }
 
 pub struct PmtilesFile {
@@ -85,8 +85,8 @@ pub fn PmtilesFile::from_bytes(Bytes) -> Result[Self, String]
 pub fn PmtilesFile::header(Self) -> Header
 pub fn PmtilesFile::metadata(Self) -> Result[Bytes, String]
 pub fn PmtilesFile::metadata_text(Self) -> Result[String, String]
-pub fn PmtilesFile::root_entry_count(Self) -> Int
-pub fn PmtilesFile::tile(Self, Int, Int, Int) -> Result[Bytes?, String]
+pub fn PmtilesFile::root_entry_count(Self) -> Int32
+pub fn PmtilesFile::tile(Self, Int32, Int32, Int32) -> Result[Bytes?, String]
 
 pub struct TileRef {
   tile_id : UInt64
@@ -96,7 +96,7 @@ pub struct TileRef {
 
 pub struct Varint {
   value : UInt64
-  next : Int
+  next : Int32
 }
 
 // Type aliases

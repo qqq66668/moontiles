@@ -11,3 +11,5 @@ __pycache__/
 # 临时瓦片库（fixture 以十六进制内嵌在测试里，不入库）
 *.mbtiles
 *.pmtiles
+# moon coverage 报告（生成物，不入库）
+_coverage/

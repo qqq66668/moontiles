@@ -4,103 +4,103 @@ package "qqq66668/moontiles/sqlite"
 // Values
 pub fn cell_payload(Bytes, TableCell) -> Bytes
 
-pub fn cell_pointers(Bytes, Int, PageHeader) -> Result[Array[Int], String]
+pub fn cell_pointers(Bytes, Int32, PageHeader) -> Result[Array[Int32], String]
 
-pub fn copy_bytes(Bytes, Int, Int) -> Bytes
+pub fn copy_bytes(Bytes, Int32, Int32) -> Bytes
 
 pub fn decode_record(Bytes) -> Result[Array[RecordValue], String]
 
-pub fn header_size() -> Int
+pub fn header_size() -> Int32
 
-pub fn page_header_start(Int, DbHeader) -> Int
+pub fn page_header_start(Int32, DbHeader) -> Int32
 
 pub fn parse_db_header(Bytes) -> Result[DbHeader, String]
 
-pub fn parse_page_header(Bytes, Int) -> Result[PageHeader, String]
+pub fn parse_page_header(Bytes, Int32) -> Result[PageHeader, String]
 
 pub fn parse_record_header(Bytes) -> Result[RecordHeader, String]
 
-pub fn parse_table_cell(Bytes, Int, Int, Int, Int) -> Result[TableCell, String]
+pub fn parse_table_cell(Bytes, Int32, Int32, Int32, Int32) -> Result[TableCell, String]
 
 pub fn read_cell_payload(Bytes, DbHeader, TableCell) -> Result[Bytes, String]
 
-pub fn read_leaf_table_cells(Bytes, Int, Int, reserved? : Int) -> Result[Array[TableCell], String]
+pub fn read_leaf_table_cells(Bytes, Int32, Int32, reserved? : Int32) -> Result[Array[TableCell], String]
 
-pub fn read_page(Bytes, DbHeader, Int) -> Result[Bytes, String]
+pub fn read_page(Bytes, DbHeader, Int32) -> Result[Bytes, String]
 
-pub fn read_table_rows(Bytes, DbHeader, Int) -> Result[Array[Bytes], String]
+pub fn read_table_rows(Bytes, DbHeader, Int32) -> Result[Array[Bytes], String]
 
-pub fn read_table_values(Bytes, DbHeader, Int) -> Result[Array[Array[RecordValue]], String]
+pub fn read_table_values(Bytes, DbHeader, Int32) -> Result[Array[Array[RecordValue]], String]
 
-pub fn read_varint(Bytes, Int) -> Result[Varint, String]
+pub fn read_varint(Bytes, Int32) -> Result[Varint, String]
 
-pub fn serial_byte_length(Int) -> Int
+pub fn serial_byte_length(Int32) -> Int32
 
-pub fn serial_kind(Int) -> Int
+pub fn serial_kind(Int32) -> Int32
 
 // Errors
 
 // Types and methods
 pub struct DbHeader {
-  page_size : Int
-  write_version : Int
-  read_version : Int
-  reserved_bytes : Int
-  max_payload_fraction : Int
-  min_payload_fraction : Int
-  leaf_payload_fraction : Int
-  page_count : Int
-  freelist_trunk_page : Int
-  freelist_page_count : Int
-  schema_cookie : Int
-  schema_format : Int
-  default_cache_size : Int
-  largest_root_page : Int
-  text_encoding : Int
-  user_version : Int
-  incremental_vacuum : Int
-  application_id : Int
+  page_size : Int32
+  write_version : Int32
+  read_version : Int32
+  reserved_bytes : Int32
+  max_payload_fraction : Int32
+  min_payload_fraction : Int32
+  leaf_payload_fraction : Int32
+  page_count : Int32
+  freelist_trunk_page : Int32
+  freelist_page_count : Int32
+  schema_cookie : Int32
+  schema_format : Int32
+  default_cache_size : Int32
+  largest_root_page : Int32
+  text_encoding : Int32
+  user_version : Int32
+  incremental_vacuum : Int32
+  application_id : Int32
 }
 
 pub struct PageHeader {
-  page_type : Int
-  first_freeblock : Int
-  cell_count : Int
-  cell_content_start : Int
-  fragmented_free_bytes : Int
-  header_size : Int
+  page_type : Int32
+  first_freeblock : Int32
+  cell_count : Int32
+  cell_content_start : Int32
+  fragmented_free_bytes : Int32
+  header_size : Int32
 }
 
 pub struct RecordHeader {
   types : Array[SerialType]
-  header_length : Int
-  payload_offset : Int
+  header_length : Int32
+  payload_offset : Int32
 }
 
 pub struct RecordValue {
-  kind : Int
+  kind : Int32
   int_value : Int64
   real_value : Double
   bytes : Bytes
 }
 
 pub struct SerialType {
-  serial_type : Int
-  kind : Int
-  byte_length : Int
+  serial_type : Int32
+  kind : Int32
+  byte_length : Int32
 }
 
 pub struct TableCell {
   row_id : Int64
-  payload_offset : Int
-  payload_length : Int
-  local_length : Int
-  overflow_page : Int
+  payload_offset : Int32
+  payload_length : Int32
+  local_length : Int32
+  overflow_page : Int32
 }
 
 pub struct Varint {
   value : Int64
-  next : Int
+  next : Int32
 }
 
 // Type aliases

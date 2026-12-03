@@ -13,16 +13,16 @@ import {
 pub struct Mbtiles {
   data : Bytes
   db : @sqlite.DbHeader
-  metadata_root : Int
-  tiles_root : Int
+  metadata_root : Int32
+  tiles_root : Int32
 }
 pub fn Mbtiles::from_bytes(Bytes) -> Result[Self, String]
 pub fn Mbtiles::metadata(Self, String) -> Result[String?, String]
 pub fn Mbtiles::metadata_pairs(Self) -> Result[Array[(String, String)], String]
-pub fn Mbtiles::metadata_root(Self) -> Int
-pub fn Mbtiles::tile(Self, Int, Int, Int) -> Result[Bytes?, String]
-pub fn Mbtiles::tile_row_count(Self) -> Result[Int, String]
-pub fn Mbtiles::tiles_root(Self) -> Int
+pub fn Mbtiles::metadata_root(Self) -> Int32
+pub fn Mbtiles::tile(Self, Int32, Int32, Int32) -> Result[Bytes?, String]
+pub fn Mbtiles::tile_row_count(Self) -> Result[Int32, String]
+pub fn Mbtiles::tiles_root(Self) -> Int32
 
 // Type aliases
 

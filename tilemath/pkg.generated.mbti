@@ -2,15 +2,15 @@
 package "qqq66668/moontiles/tilemath"
 
 // Values
-pub fn lnglat_to_tile(Int, LngLat) -> TileXYZ
+pub fn lnglat_to_tile(Int32, LngLat) -> TileXYZ
 
 pub fn max_latitude() -> Double
 
 pub fn tile_center(TileXYZ) -> LngLat
 
-pub fn tile_count(Int) -> Int
+pub fn tile_count(Int32) -> Int32
 
-pub fn tile_id(Int, Int, Int) -> UInt64
+pub fn tile_id(Int32, Int32, Int32) -> UInt64
 
 pub fn tile_id_of(TileXYZ) -> UInt64
 
@@ -18,7 +18,7 @@ pub fn tile_north_west(TileXYZ) -> LngLat
 
 pub fn tile_south_east(TileXYZ) -> LngLat
 
-pub fn u64_from_int(Int) -> UInt64
+pub fn u64_from_int(Int32) -> UInt64
 
 // Errors
 
@@ -30,11 +30,11 @@ pub struct LngLat {
 pub fn LngLat::new(Double, Double) -> Self
 
 pub struct TileXYZ {
-  z : Int
-  x : Int
-  y : Int
+  z : Int32
+  x : Int32
+  y : Int32
 }
-pub fn TileXYZ::new(Int, Int, Int) -> Self
+pub fn TileXYZ::new(Int32, Int32, Int32) -> Self
 
 // Type aliases
 

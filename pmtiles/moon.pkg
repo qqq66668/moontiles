@@ -1,5 +1,9 @@
 import {
-  "moonbit-community/flate/gzip",
+  "moonbitlang/core/compress/gzip",
   "moonbitlang/core/encoding/utf8",
   "qqq66668/moontiles/tilemath",
 }
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/compress/gzip" ],
+)

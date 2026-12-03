@@ -13,7 +13,3 @@ keywords = [ "pmtiles", "mbtiles", "sqlite", "gis", "map-tiles" ]
 preferred_target = "wasm-gc"
 
 description = "Pure MoonBit tile container toolkit: read PMTiles v3 archives and MBTiles 1.3 databases."
-
-import {
-  "moonbit-community/flate@0.10.0",
-}
