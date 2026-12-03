@@ -42,3 +42,5 @@ python tools/fixture_check.py --bootstrap  # 改了 fixture 后更新清单
 ## 纪律
 
 改 fixture 的顺序固定为：先改 ```tools/fixtures.py``` 的 builder → 生成 → 把新的十六进制粘回测试 → ```--bootstrap``` 更新清单 → 提交时把两个文件的 diff 一起看。反过来手改测试里的十六进制，```fixture_check.py``` 会报哈希漂移。
+
+```fixture_check.py``` 始终把内嵌字节与清单哈希逐条比对；只有当前 ```sqlite3.sqlite_version``` 与清单记录的版本一致时，才额外比对“重新生成结果是否仍能匹配到原 builder”。CI 的 ```python3``` 版本与本地固定版本不同（GitHub 托管 runner 的 SQLite 不是 3.50.4），因此 CI 会打印版本不一致提示、跳过来源再生成比对，但仍会拦住任何未同步清单的字节改动。本地要完整校验来源，必须用 ```py -3.14```。

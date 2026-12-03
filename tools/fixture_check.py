@@ -99,6 +99,7 @@ def bootstrap(found):
 
 def check(found, manifest):
     previous = {(e["file"], e["index"]): e for e in manifest.get("entries", [])}
+    same_sqlite = sqlite3.sqlite_version == manifest.get("sqlite_version")
     failures = []
     for item in found:
         key = (item["file"], item["index"])
@@ -110,7 +111,7 @@ def check(found, manifest):
         if old["sha256"] != item["sha256"]:
             failures.append(label + "：哈希漂移（清单 " + old["sha256"][:12] + "，实际 " + item["sha256"][:12] + "）")
             continue
-        if old.get("generator") and item["generator"] != old["generator"]:
+        if same_sqlite and old.get("generator") and item["generator"] != old["generator"]:
             failures.append(label + "：再生成结果与清单记录不一致")
     current = {(item["file"], item["index"]) for item in found}
     for key in previous:
@@ -118,6 +119,12 @@ def check(found, manifest):
             failures.append(key[0] + " #" + str(key[1]) + "：清单里有但仓库里找不到")
     matched = len([item for item in found if item["generator"]])
     print("fixture 共 " + str(len(found)) + " 条；可再生成 " + str(matched) + " 条，不可再生成 " + str(len(found) - matched) + " 条")
+    if not same_sqlite:
+        print(
+            "注意：当前 SQLite " + sqlite3.sqlite_version
+            + " 与清单记录的 " + str(manifest.get("sqlite_version"))
+            + " 不一致，跳过来源再生成比对，只校验内嵌字节与清单哈希"
+        )
     for item in found:
         mark = item["generator"] if item["generator"] else "不可再生成"
         print("  " + item["file"] + " #" + str(item["index"]) + " " + str(item["bytes"]) + "B " + item["sha256"][:16] + " <- " + mark)
