@@ -13,6 +13,15 @@ CI 侧 gate 的失败原因不是本地工具链问题：新版 MoonBit 把 `Int
 `Double::from_int(...)` 的弃用警告当成错误，`--deny-warn` 下报 23 个错误。
 已按日志逐处改为 `.to_int64()` / `.to_double()`，本地与 CI 的 gate 均恢复通过。
 
+原始失败记录：
+
+- run：`47097223149`，headSha `59edef5b0822e9ae01a42000ac3b9968e0a44af8`
+- gate 步骤「类型检查（警告即失败）」原文：`Failed with 0 warnings, 23 errors`
+- `sqlite/record.mbt` 第 81、90、93、169、172、173、178、181、205、210、212 行：
+  `Int64::from_int(...)` 改为 `.to_int64()`
+- `tilemath/tilemath.mbt` 第 68、72、114、142、143、144、151、152、153、160、161、162 行：
+  `Double::from_int(...)` 改为 `.to_double()`
+
 ## 本地门禁（原地实测）
 
 | # | 命令 | 退出码 | 结果 |
