@@ -89,7 +89,7 @@ let tile = db.tile(0, 0, 0)
 
 ## 命令行
 
-内置一份 PMTiles 与一份 MBTiles 样例，直接打印解析结果；演示视频 ```docs/demo.mp4```（脚本 ```tools/render_demo.py``` 可复现）：
+内置一份 PMTiles 与一份 MBTiles 样例，直接打印解析结果：
 
 `````````bash
 moon run cmd/moontiles --target wasm-gc
