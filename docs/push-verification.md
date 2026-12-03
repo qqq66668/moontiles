@@ -1,41 +1,74 @@
 # 推送前验证记录
 
 验证时间：2026-12-03
-验证环境：D:\\线上比赛项目\\moontiles_verify（git archive 导出的 HEAD 干净副本）
+验证环境：D:\线上比赛项目\moontiles（原工作目录，原地执行；不再使用 git archive 副本）
+工具链：moon 0.1.20261104 (940aa18 2026-11-04)；fixture 生成/校验用 py -3.14（Python 3.14.6、SQLite 3.50.4）
 
-## 为什么用导出副本
+## 前提变化
 
-原工作目录里有一个无法删除的残留目录 tmpabbo9z5r（tempfile 崩溃遗留，ACL 拒绝访问），
-导致 moon 遍历包时失败（os error 5），moon fmt --check 与 moon check 都返回 RC=-1。
-用 git archive 导出已提交内容后，该残留不被带出，全部门禁可正常执行。
+原工作目录里的残留目录 tmpabbo9z5r 已用 `rmdir /s /q` 删除（Test-Path 返回 False），
+moon 不再因遍历该目录报 os error 5，因此所有门禁都可以直接在原目录执行。
 
-## 验证结果
+CI 侧 gate 的失败原因不是本地工具链问题：新版 MoonBit 把 `Int64::from_int(...)`、
+`Double::from_int(...)` 的弃用警告当成错误，`--deny-warn` 下报 23 个错误。
+已按日志逐处改为 `.to_int64()` / `.to_double()`，本地与 CI 的 gate 均恢复通过。
+
+## 本地门禁（原地实测）
 
 | # | 命令 | 退出码 | 结果 |
 | --- | --- | --- | --- |
 | 1 | moon fmt | 0 | 通过 |
 | 2 | moon fmt --check | 0 | 通过 |
-| 3 | moon check --target wasm-gc --deny-warn | 0 | 通过 |
-| 4 | moon build --target wasm-gc | 0 | 通过，产物 moontiles.wasm |
-| 5 | moon test --target wasm-gc | 0 | Total tests: 101, passed: 101, failed: 0 |
-| 6 | moon test --target js | 0 | Total tests: 101, passed: 101, failed: 0 |
-| 7 | python tools/fixture_check.py | 0 | PASS 全部 fixture 哈希与来源一致 |
-| 8 | python tools/mutation_check.py | 0 | all 4 mutations were detected |
-| 9 | moon run cmd/moontiles（6 条断言） | 0 | CLI_ASSERT=pass (6/6) |
+| 3 | moon check --target wasm-gc --deny-warn | 0 | 通过，无输出 |
+| 4 | moon build --target wasm-gc | 0 | 通过，产物 `_build/wasm-gc/debug/build/cmd/moontiles/moontiles.wasm` |
+| 5 | moon test --target wasm-gc | 0 | Total tests: 119, passed: 119, failed: 0 |
+| 6 | moon test --target js | 0 | Total tests: 119, passed: 119, failed: 0 |
+| 7 | py -3.14 tools/fixture_check.py | 0 | PASS 全部 fixture 哈希与来源一致（16 条，可再生成 7 条） |
+| 8 | python tools/mutation_check.py | 0 | all 4 mutations were detected，`_build/mutants` 无残留副本 |
+| 9 | moon run cmd/moontiles --target wasm-gc | 0 | CLI_ASSERT=pass (6/6) |
 
-## 本次修复内容
+补充说明：
 
-1. 移除演示视频与渲染脚本（docs/demo.mp4、docs/demo.md、tools/render_demo.py）。
-   其中 render_demo.py 含硬编码本机路径 C:/Users/1510/...，一并消除。
-2. gzip 依赖从 moonbit-community/flate（已弃用）改用 moonbitlang/core/compress/gzip。
-   该包为实验性，已在 pmtiles/moon.pkg 声明 allow-experimental-packages。
-3. 变异测试改用 _build/mutants 工作目录，不再用 tempfile（受限环境会拒绝 chmod）。
-4. .gitignore 增加 _coverage/。
+- `moon test --target native` 本地未执行：Windows 本机缺 MSVC（`cl.exe` / `clang-cl.exe`），
+  moon 直接报 native backend 需要 MSVC Build Tools 与 Windows SDK（退出码 -1）。
+  native 目标由 CI 的 `test (native)` 作业覆盖，结果为 success。
+- `python tools/fixture_check.py`（默认 Python 3.13 + SQLite 3.53.1）也能 PASS：
+  版本与清单记录不一致时脚本会跳过“来源再生成”比对，只校验内嵌字节与清单哈希。
+  完整来源校验必须用 `py -3.14`。
+
+## CI 实测
+
+- run：`47106741262`
+- headSha：`61d0059f15dcff39189fff14fcb88675f7c3bce3`
+- 页面：https://github.com/qqq66668/moontiles/actions/runs/47106741262
+- 结论：`success`
+
+| 作业 | 结论 |
+| --- | --- |
+| gate | success |
+| test (wasm-gc) | success |
+| test (js) | success |
+| test (native) | success |
+| formats | success |
+
+该 run 的五个作业均无 annotation：`actions/checkout` 升到 `v5` 后，`Node.js 20 is deprecated` 警告不再出现。
+
+## 本次落地范围
+
+1. PMTiles 按 `tile_compression` 解压：1 原样返回、2 走 `gunzip`、3/4 返回带算法名的 `Err`。
+2. README 边界声明对齐：只支持 1/2，3/4 明确报错；gzip 依赖改为 `moonbitlang/core/compress/gzip`。
+3. SQLite 分页读取层 `PageSource`；MBTiles 有索引时按 `(zoom_level,tile_column,tile_row)` 定位 rowid，
+   无索引才回退全表；`tile_row_count()` 只数叶子页单元。
+4. PMTiles / MBTiles 新增 `from_range_reader` 流式入口，`from_bytes` 签名保持不变。
+5. 新增 `geopackage` 包，读取 `gpkg_contents` 瓦片层、`gpkg_tile_matrix_set` 与瓦片表。
+6. 待办 2-5、7 同步完成：弃用 API 修复、checkout v5、`sqlite/moon.pkg` 注释、fixture 清单更新、
+   `mutation_check.py` 移除 `tmp*` 跳过规则。
 
 ## 回退点
 
-- PRE_PUSH_HEAD = 505386a7233cd2779e85b10999287a2579c38d24
-- 如推送后发现问题：git reset --hard 505386a
+- PRE_PUSH_HEAD = `505386a7233cd2779e85b10999287a2579c38d24`
+- 本次推送后的 HEAD = `61d0059f15dcff39189fff14fcb88675f7c3bce3`
+- 如推送后发现问题：`git reset --hard 505386a`
 
 ## 提交作者
 
