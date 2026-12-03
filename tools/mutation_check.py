@@ -8,9 +8,11 @@ import pathlib
 import shutil
 import subprocess
 import sys
-import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+# 变异副本放在 _build 下（已被 .gitignore 排除），不用系统临时目录：
+# tempfile 创建目录时会 chmod 0o700，部分受限环境会拒绝。
+WORKROOT = ROOT / "_build" / "mutants"
 SKIP = {".git", "_build", "target", ".mooncakes", ".moonagent", "__pycache__"}
 
 MUTATIONS = [
@@ -23,8 +25,11 @@ MUTATIONS = [
 
 def copy_project(dest: pathlib.Path) -> None:
     def ignore(_dir, names):
-        return [n for n in names if n in SKIP]
-    shutil.copytree(ROOT, dest, ignore=ignore)
+        return [
+            n for n in names
+            if n in SKIP or n.startswith("tmp") or n.endswith(".mbtiles") or n.endswith(".pmtiles")
+        ]
+    shutil.copytree(ROOT, dest, ignore=ignore, ignore_dangling_symlinks=True)
 
 
 def run_tests(workdir: pathlib.Path) -> int:
@@ -41,6 +46,7 @@ def run_tests(workdir: pathlib.Path) -> int:
 
 
 def main() -> int:
+    WORKROOT.mkdir(parents=True, exist_ok=True)
     failures = []
     for rel, old, new, label in MUTATIONS:
         target = ROOT / rel
@@ -50,17 +56,19 @@ def main() -> int:
             print(f"FAIL {rel}: fragment found {hits} times, expected 1 ({label})")
             failures.append(rel)
             continue
-        with tempfile.TemporaryDirectory() as tmp:
-            work = pathlib.Path(tmp) / "repo"
-            copy_project(work)
-            mutated = work / rel
-            mutated.write_text(text.replace(old, new, 1), encoding="utf-8")
-            code = run_tests(work)
-            if code == 0:
-                print(f"FAIL {rel}: tests stayed green after mutation ({label})")
-                failures.append(rel)
-            else:
-                print(f"ok   {rel}: tests failed as expected ({label})")
+        work = WORKROOT / rel.replace("/", "_")
+        if work.exists():
+            shutil.rmtree(work, ignore_errors=True)
+        copy_project(work)
+        mutated = work / rel
+        mutated.write_text(text.replace(old, new, 1), encoding="utf-8")
+        code = run_tests(work)
+        shutil.rmtree(work, ignore_errors=True)
+        if code == 0:
+            print(f"FAIL {rel}: tests stayed green after mutation ({label})")
+            failures.append(rel)
+        else:
+            print(f"ok   {rel}: tests failed as expected ({label})")
     if failures:
         print(f"{len(failures)} mutation(s) survived")
         return 1
