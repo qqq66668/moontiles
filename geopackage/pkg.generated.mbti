@@ -27,6 +27,7 @@ pub struct Geopackage {
   contents : Contents
   matrix_set : TileMatrixSet
   tile_root : Int32
+  index_root : Int32
 }
 pub fn Geopackage::contents(Self) -> Contents
 pub fn Geopackage::from_bytes(Bytes) -> Result[Self, String]

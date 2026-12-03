@@ -30,6 +30,7 @@ pub struct Geopackage {
   contents : Contents
   matrix_set : TileMatrixSet
   tile_root : Int32
+  index_root : Int32
 }
 
 ///|
@@ -62,6 +63,24 @@ fn real_at(values : Array[@sqlite.RecordValue], index : Int32) -> Double {
   } else {
     0.0
   }
+}
+
+///|
+/// 判断 haystack 是否包含 needle（按字节扫描，够用且不依赖额外库）。
+fn contains_name(haystack : String, needle : String) -> Bool {
+  let h = haystack.length()
+  let n = needle.length()
+  if n == 0 || h < n {
+    return false
+  }
+  let mut i = 0
+  while i + n <= h {
+    if haystack[i:i + n] == needle {
+      return true
+    }
+    i = i + 1
+  }
+  false
 }
 
 ///|
@@ -133,6 +152,18 @@ fn Geopackage::from_source(
     }
     k = k + 1
   }
+  // 索引名由建库方自定（如 tile_index、tiles_zxy、idx_tiles），
+  // 这里按「名字包含表名」识别，取第一个命中的索引根页。
+  let mut index_root = 0 - 1
+  let mut ki = 0
+  while ki < tables.length() {
+    let (iname, iroot) = tables[ki]
+    if iroot >= 1 && iname != table_name && contains_name(iname, table_name) {
+      index_root = iroot
+      break
+    }
+    ki = ki + 1
+  }
   if tile_root < 1 {
     return Err("geopackage: tile table is missing from schema")
   }
@@ -190,7 +221,13 @@ fn Geopackage::from_source(
     max_x: real_at(matrix, 4),
     max_y: real_at(matrix, 5),
   }
-  let file : Geopackage = { source, contents, matrix_set, tile_root, }
+  let file : Geopackage = {
+    source,
+    contents,
+    matrix_set,
+    tile_root,
+    index_root,
+  }
   Ok(file)
 }
 
@@ -227,6 +264,38 @@ pub fn Geopackage::tile(
   x : Int32,
   y : Int32,
 ) -> Result[Bytes?, String] {
+  if self.index_root >= 1 {
+    let rowid = match
+      @sqlite.find_rowid_by_index(self.source, self.index_root, z, x, y) {
+      Ok(r) => r
+      Err(msg) => return Err(msg)
+    }
+    let found = match rowid {
+      None => return Ok(None)
+      Some(id) => id
+    }
+    let payload = match
+      @sqlite.find_table_payload(self.source, self.tile_root, found) {
+      Ok(p) => p
+      Err(msg) => return Err(msg)
+    }
+    let body = match payload {
+      None => return Ok(None)
+      Some(b) => b
+    }
+    let values = match @sqlite.decode_record(body) {
+      Ok(v) => v
+      Err(msg) => return Err(msg)
+    }
+    let mut base = 0
+    if values.length() >= 5 {
+      base = 1
+    }
+    if values.length() < base + 4 {
+      return Err("geopackage: tile row has fewer than 4 columns")
+    }
+    return Ok(Some(values[base + 3].bytes))
+  }
   let rows = match
     @sqlite.read_table_values_paged(self.source, self.tile_root) {
     Ok(rows) => rows
