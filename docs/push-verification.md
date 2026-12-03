@@ -69,7 +69,8 @@ CI 侧 gate 的失败原因不是本地工具链问题：新版 MoonBit 把 `Int
 ## 回退点
 
 - PRE_PUSH_HEAD = `505386a7233cd2779e85b10999287a2579c38d24`
-- 本次推送后的 HEAD = `27d318b5c365a1d7b5a8f8cc0c7660c1dba0940f`
+- 本记录验证的代码提交 = `27d318b5c365a1d7b5a8f8cc0c7660c1dba0940f`
+- 最新提交以 `git log -1` 为准；本文件自身的引用更新不改变门禁结果
 - 如推送后发现问题：`git reset --hard 505386a`
 
 ## 提交作者
