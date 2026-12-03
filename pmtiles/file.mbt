@@ -24,11 +24,52 @@ pub fn slice_bytes(
 }
 
 ///|
-/// 已解析的 PMTiles 文件：保留原始字节、头部与根目录。
+/// 已解析的 PMTiles 文件：保留字节来源、头部与根目录。
+///
+/// `data` 与 `read_range` 二选一：整文件入口填前者，流式入口填后者。
 pub struct PmtilesFile {
-  data : Bytes
+  data : Bytes?
+  read_range : ((Int32, Int32) -> Result[Bytes, String])?
   header : Header
   root : Array[Entry]
+}
+
+///|
+/// 按当前来源读取一段字节。
+fn read_source(
+  data : Bytes?,
+  read_range : ((Int32, Int32) -> Result[Bytes, String])?,
+  start : Int32,
+  len : Int32,
+) -> Result[Bytes, String] {
+  match data {
+    Some(bytes) => slice_bytes(bytes, start, len)
+    None =>
+      match read_range {
+        Some(read) => read(start, len)
+        None => Err("pmtiles: file has no byte source")
+      }
+  }
+}
+
+///|
+/// 读取并解压根目录。
+fn load_root(
+  data : Bytes?,
+  read_range : ((Int32, Int32) -> Result[Bytes, String])?,
+  header : Header,
+) -> Result[Array[Entry], String] {
+  let root_start = u64_to_int(header.root_dir_offset)
+  let root_len = u64_to_int(header.root_dir_length)
+  let raw = match read_source(data, read_range, root_start, root_len) {
+    Ok(b) => b
+    Err(msg) => return Err(msg)
+  }
+  let plain = match gunzip(raw) {
+    Ok(b) => b
+    Err(msg) => return Err(msg)
+  }
+  decode_entries(plain)
 }
 
 ///|
@@ -38,21 +79,37 @@ pub fn PmtilesFile::from_bytes(data : Bytes) -> Result[PmtilesFile, String] {
     Ok(h) => h
     Err(msg) => return Err(msg)
   }
-  let root_start = u64_to_int(header.root_dir_offset)
-  let root_len = u64_to_int(header.root_dir_length)
-  let root_raw = match slice_bytes(data, root_start, root_len) {
+  let root = match load_root(Some(data), None, header) {
+    Ok(r) => r
+    Err(msg) => return Err(msg)
+  }
+  let file : PmtilesFile = { data: Some(data), read_range: None, header, root, }
+  Ok(file)
+}
+
+///|
+/// 从区间读取回调构造：只读取头部与根目录，叶目录和瓦片按需读取。
+pub fn PmtilesFile::from_range_reader(
+  read_range : (Int32, Int32) -> Result[Bytes, String],
+) -> Result[PmtilesFile, String] {
+  let head = match read_range(0, header_size()) {
     Ok(b) => b
     Err(msg) => return Err(msg)
   }
-  let root_plain = match gunzip(root_raw) {
-    Ok(b) => b
+  let header = match parse_header(head) {
+    Ok(h) => h
     Err(msg) => return Err(msg)
   }
-  let root = match decode_entries(root_plain) {
-    Ok(e) => e
+  let root = match load_root(None, Some(read_range), header) {
+    Ok(r) => r
     Err(msg) => return Err(msg)
   }
-  let file : PmtilesFile = { data, header, root, }
+  let file : PmtilesFile = {
+    data: None,
+    read_range: Some(read_range),
+    header,
+    root,
+  }
   Ok(file)
 }
 
@@ -76,7 +133,8 @@ fn PmtilesFile::read_leaf(
 ) -> Result[Array[Entry], String] {
   let base = u64_to_int(self.header.leaf_dir_offset)
   let start = base + u64_to_int(hit.offset)
-  let raw = match slice_bytes(self.data, start, u64_to_int(hit.length)) {
+  let raw = match
+    read_source(self.data, self.read_range, start, u64_to_int(hit.length)) {
     Ok(b) => b
     Err(msg) => return Err(msg)
   }
@@ -85,6 +143,25 @@ fn PmtilesFile::read_leaf(
     Err(msg) => return Err(msg)
   }
   decode_entries(plain)
+}
+
+///|
+/// 按 header.tile_compression 还原瓦片字节：1 原样返回，2 解 gzip，
+/// 3 / 4 返回明确的「不支持」错误，不把压缩字节静默交给调用方。
+fn PmtilesFile::decode_tile(
+  self : PmtilesFile,
+  payload : Bytes,
+) -> Result[Bytes, String] {
+  match self.header.tile_compression {
+    1 => Ok(payload)
+    2 => gunzip(payload)
+    value =>
+      Err(
+        "pmtiles: " +
+        compression_name(value) +
+        " tile compression is not supported",
+      )
+  }
 }
 
 ///|
@@ -113,11 +190,15 @@ pub fn PmtilesFile::tile(
       let start = u64_to_int(self.header.tile_data_offset) +
         u64_to_int(hit.offset)
       let payload = match
-        slice_bytes(self.data, start, u64_to_int(hit.length)) {
+        read_source(self.data, self.read_range, start, u64_to_int(hit.length)) {
         Ok(b) => b
         Err(msg) => return Err(msg)
       }
-      return Ok(Some(payload))
+      let decoded = match self.decode_tile(payload) {
+        Ok(b) => b
+        Err(msg) => return Err(msg)
+      }
+      return Ok(Some(decoded))
     }
   }
   Err("pmtiles: directory depth exceeded")

@@ -1,0 +1,47 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "qqq66668/moontiles/geopackage"
+
+import {
+  "qqq66668/moontiles/sqlite",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct Contents {
+  table_name : String
+  data_type : String
+  identifier : String
+  description : String
+  srs_id : Int32
+  min_x : Double
+  min_y : Double
+  max_x : Double
+  max_y : Double
+}
+
+pub struct Geopackage {
+  source : @sqlite.PageSource
+  contents : Contents
+  matrix_set : TileMatrixSet
+  tile_root : Int32
+}
+pub fn Geopackage::contents(Self) -> Contents
+pub fn Geopackage::from_bytes(Bytes) -> Result[Self, String]
+pub fn Geopackage::tile(Self, Int32, Int32, Int32) -> Result[Bytes?, String]
+pub fn Geopackage::tile_matrix_set(Self) -> TileMatrixSet
+
+pub struct TileMatrixSet {
+  table_name : String
+  srs_id : Int32
+  min_x : Double
+  min_y : Double
+  max_x : Double
+  max_y : Double
+}
+
+// Type aliases
+
+// Traits

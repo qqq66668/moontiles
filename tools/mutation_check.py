@@ -27,7 +27,7 @@ def copy_project(dest: pathlib.Path) -> None:
     def ignore(_dir, names):
         return [
             n for n in names
-            if n in SKIP or n.startswith("tmp") or n.endswith(".mbtiles") or n.endswith(".pmtiles")
+            if n in SKIP or n.endswith(".mbtiles") or n.endswith(".pmtiles")
         ]
     shutil.copytree(ROOT, dest, ignore=ignore, ignore_dangling_symlinks=True)
 

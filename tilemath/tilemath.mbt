@@ -65,11 +65,11 @@ fn ln(x : Double) -> Double {
   let mut sum = 0.0
   let mut j = 1
   while j <= 80 {
-    sum = sum + item / Double::from_int(j)
+    sum = sum + item / j.to_double()
     item = item * z2
     j = j + 2
   }
-  2.0 * sum + Double::from_int(k) * 0.6931471805599453
+  2.0 * sum + k.to_double() * 0.6931471805599453
 }
 
 ///|
@@ -111,7 +111,7 @@ fn clamp_lat(lat : Double) -> Double {
 /// 经纬度换算为瓦片坐标。
 pub fn lnglat_to_tile(z : Int32, pos : LngLat) -> TileXYZ {
   let n = tile_count(z)
-  let nf = Double::from_int(n)
+  let nf = n.to_double()
   let lng = normalize_lng(pos.lng)
   let lat = clamp_lat(pos.lat)
   let mut x = ((lng + 180.0) / 360.0 * nf).floor().to_int()
@@ -139,26 +139,26 @@ fn row_lat(row : Double, nf : Double) -> Double {
 ///|
 /// 瓦片左上角（西北角）经纬度。
 pub fn tile_north_west(tile : TileXYZ) -> LngLat {
-  let nf = Double::from_int(tile_count(tile.z))
-  let lng = Double::from_int(tile.x) / nf * 360.0 - 180.0
-  let lat = row_lat(Double::from_int(tile.y), nf)
+  let nf = tile_count(tile.z).to_double()
+  let lng = tile.x.to_double() / nf * 360.0 - 180.0
+  let lat = row_lat(tile.y.to_double(), nf)
   { lng, lat, }
 }
 
 ///|
 /// 瓦片右下角（东南角）经纬度。
 pub fn tile_south_east(tile : TileXYZ) -> LngLat {
-  let nf = Double::from_int(tile_count(tile.z))
-  let lng = Double::from_int(tile.x + 1) / nf * 360.0 - 180.0
-  let lat = row_lat(Double::from_int(tile.y) + 1.0, nf)
+  let nf = tile_count(tile.z).to_double()
+  let lng = (tile.x + 1).to_double() / nf * 360.0 - 180.0
+  let lat = row_lat(tile.y.to_double() + 1.0, nf)
   { lng, lat, }
 }
 
 ///|
 /// 瓦片中心点经纬度。
 pub fn tile_center(tile : TileXYZ) -> LngLat {
-  let nf = Double::from_int(tile_count(tile.z))
-  let lng = (Double::from_int(tile.x) + 0.5) / nf * 360.0 - 180.0
-  let lat = row_lat(Double::from_int(tile.y) + 0.5, nf)
+  let nf = tile_count(tile.z).to_double()
+  let lng = (tile.x.to_double() + 0.5) / nf * 360.0 - 180.0
+  let lat = row_lat(tile.y.to_double() + 0.5, nf)
   { lng, lat, }
 }

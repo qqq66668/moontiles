@@ -11,15 +11,18 @@ import {
 
 // Types and methods
 pub struct Mbtiles {
-  data : Bytes
-  db : @sqlite.DbHeader
+  source : @sqlite.PageSource
   metadata_root : Int32
   tiles_root : Int32
+  index_root : Int32
 }
 pub fn Mbtiles::from_bytes(Bytes) -> Result[Self, String]
+pub fn Mbtiles::from_range_reader((Int32, Int32) -> Result[Bytes, String]) -> Result[Self, String]
 pub fn Mbtiles::metadata(Self, String) -> Result[String?, String]
 pub fn Mbtiles::metadata_pairs(Self) -> Result[Array[(String, String)], String]
 pub fn Mbtiles::metadata_root(Self) -> Int32
+pub fn Mbtiles::page_reads(Self) -> Int32
+pub fn Mbtiles::reset_page_reads(Self) -> Unit
 pub fn Mbtiles::tile(Self, Int32, Int32, Int32) -> Result[Bytes?, String]
 pub fn Mbtiles::tile_row_count(Self) -> Result[Int32, String]
 pub fn Mbtiles::tiles_root(Self) -> Int32

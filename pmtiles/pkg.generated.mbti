@@ -77,11 +77,13 @@ pub struct Header {
 }
 
 pub struct PmtilesFile {
-  data : Bytes
+  data : Bytes?
+  read_range : ((Int32, Int32) -> Result[Bytes, String])?
   header : Header
   root : Array[Entry]
 }
 pub fn PmtilesFile::from_bytes(Bytes) -> Result[Self, String]
+pub fn PmtilesFile::from_range_reader((Int32, Int32) -> Result[Bytes, String]) -> Result[Self, String]
 pub fn PmtilesFile::header(Self) -> Header
 pub fn PmtilesFile::metadata(Self) -> Result[Bytes, String]
 pub fn PmtilesFile::metadata_text(Self) -> Result[String, String]

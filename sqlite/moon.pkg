@@ -1,1 +1,1 @@
-
+// sqlite 包只用 MoonBit 内建类型，无外部 import；保留本文件以标明包边界。

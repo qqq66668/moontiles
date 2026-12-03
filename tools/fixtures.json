@@ -18,6 +18,20 @@
       "generator": "cli_demo"
     },
     {
+      "file": "geopackage/geopackage_test.mbt",
+      "index": 0,
+      "bytes": 3584,
+      "sha256": "bafd476cbb38185196579e96747d0728127989252605961cebd3099d5f1edb2a",
+      "generator": "geopackage_tiles"
+    },
+    {
+      "file": "mbtiles/index_lookup_test.mbt",
+      "index": 0,
+      "bytes": 31744,
+      "sha256": "dfd293b132f1d9e90a61fbfe23bdb966e2548432fe6d19b428f9279f598bdb7b",
+      "generator": "tiles_indexed"
+    },
+    {
       "file": "mbtiles/mbtiles_test.mbt",
       "index": 0,
       "bytes": 1536,

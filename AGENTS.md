@@ -10,6 +10,7 @@
 | ```pmtiles``` | PMTiles v3 头部、列式目录、叶目录、取瓦片、gzip 元数据 | 不写文件 |
 | ```sqlite``` | SQLite 只读层：文件头、页、B 树、记录与列值、溢出页、表遍历 | 不解析 SQL、不写库 |
 | ```mbtiles``` | MBTiles 1.3 元数据与瓦片 | 不写库 |
+| ```geopackage``` | GeoPackage 1.4 瓦片层：```gpkg_contents```、```gpkg_tile_matrix_set```、按 z/x/y 取瓦片 | 不读要素表、不写库 |
 | ```cmd/moontiles``` | 内置样例的命令行演示 | 不做真实文件 IO |
 
 ## 门禁顺序

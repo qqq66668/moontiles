@@ -8,7 +8,13 @@ pub fn cell_pointers(Bytes, Int32, PageHeader) -> Result[Array[Int32], String]
 
 pub fn copy_bytes(Bytes, Int32, Int32) -> Bytes
 
+pub fn count_table_rows_paged(PageSource, Int32) -> Result[Int32, String]
+
 pub fn decode_record(Bytes) -> Result[Array[RecordValue], String]
+
+pub fn find_rowid_by_index(PageSource, Int32, Int32, Int32, Int32) -> Result[Int64?, String]
+
+pub fn find_table_payload(PageSource, Int32, Int64) -> Result[Bytes?, String]
 
 pub fn header_size() -> Int32
 
@@ -31,6 +37,8 @@ pub fn read_page(Bytes, DbHeader, Int32) -> Result[Bytes, String]
 pub fn read_table_rows(Bytes, DbHeader, Int32) -> Result[Array[Bytes], String]
 
 pub fn read_table_values(Bytes, DbHeader, Int32) -> Result[Array[Array[RecordValue]], String]
+
+pub fn read_table_values_paged(PageSource, Int32) -> Result[Array[Array[RecordValue]], String]
 
 pub fn read_varint(Bytes, Int32) -> Result[Varint, String]
 
@@ -70,6 +78,18 @@ pub struct PageHeader {
   fragmented_free_bytes : Int32
   header_size : Int32
 }
+
+pub struct PageSource {
+  data : Bytes?
+  read_range : ((Int32, Int32) -> Result[Bytes, String])?
+  db : DbHeader
+  reads : Array[Int32]
+}
+pub fn PageSource::from_bytes(Bytes) -> Result[Self, String]
+pub fn PageSource::from_range((Int32, Int32) -> Result[Bytes, String]) -> Result[Self, String]
+pub fn PageSource::page(Self, Int32) -> Result[Bytes, String]
+pub fn PageSource::page_reads(Self) -> Int32
+pub fn PageSource::reset_page_reads(Self) -> Unit
 
 pub struct RecordHeader {
   types : Array[SerialType]

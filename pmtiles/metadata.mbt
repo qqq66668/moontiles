@@ -8,7 +8,7 @@ pub fn PmtilesFile::metadata(self : PmtilesFile) -> Result[Bytes, String] {
   if len == 0 {
     return Err("pmtiles: metadata section is empty")
   }
-  let raw = match slice_bytes(self.data, start, len) {
+  let raw = match read_source(self.data, self.read_range, start, len) {
     Ok(b) => b
     Err(msg) => return Err(msg)
   }

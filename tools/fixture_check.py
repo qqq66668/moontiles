@@ -20,24 +20,45 @@ import fixtures
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "tools" / "fixtures.json"
-LITERAL = re.compile(r'b"((?:\\x[0-9a-fA-F]{2}){64,})"')
+LITERAL = re.compile(r'b"((?:\\x[0-9a-fA-F]{2})*)"')
+PLUS = re.compile(r"\s*\+\s*")
 HEX = re.compile(r"\\x([0-9a-fA-F]{2})")
 SKIP_DIRS = {"_build", "target", ".git", "__pycache__"}
 
 
 def scan():
-    """扫描全部 .mbt，取出长度不小于 64 字节的十六进制字节串。"""
+    """扫描全部 .mbt，把相邻用 + 连接的字节串合并成一条 fixture。
+
+    单条字节串与多段拼接都支持；合并后长度不小于 64 字节才记录。
+    """
     found = []
     for path in sorted(ROOT.rglob("*.mbt")):
         if set(path.parts) & SKIP_DIRS:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         rel = path.relative_to(ROOT).as_posix()
-        for index, match in enumerate(LITERAL.finditer(text)):
-            data = bytes(int(h, 16) for h in HEX.findall(match.group(1)))
+        matches = list(LITERAL.finditer(text))
+        groups = []
+        i = 0
+        while i < len(matches):
+            parts = [matches[i]]
+            j = i + 1
+            while j < len(matches) and PLUS.fullmatch(
+                text[matches[j - 1].end():matches[j].start()]
+            ):
+                parts.append(matches[j])
+                j += 1
+            groups.append(b"".join(
+                bytes(int(h, 16) for h in HEX.findall(part.group(1)))
+                for part in parts
+            ))
+            i = j
+        for data in groups:
+            if len(data) < 64:
+                continue
             found.append({
                 "file": rel,
-                "index": index,
+                "index": len([item for item in found if item["file"] == rel]),
                 "bytes": len(data),
                 "sha256": hashlib.sha256(data).hexdigest(),
             })

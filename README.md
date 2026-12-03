@@ -6,11 +6,12 @@
 
 | 容器 | 版本 | 读到什么 | 入口 |
 | --- | --- | --- | --- |
-| PMTiles | v3 | 头部全字段、列式目录与叶目录、run-length 展开、gzip 元数据、按 z/x/y 取瓦片 | ```@pmtiles.PmtilesFile``` |
-| MBTiles | 1.3 | ```metadata``` 键值对、```tiles``` 表按 z/x/y 取瓦片（TMS 行号自动换算） | ```@mbtiles.Mbtiles``` |
+| PMTiles | v3 | 头部全字段、列式目录与叶目录、run-length 展开、gzip 元数据、按 z/x/y 取瓦片（按 ```tile_compression``` 解压） | ```@pmtiles.PmtilesFile``` |
+| MBTiles | 1.3 | ```metadata``` 键值对、```tiles``` 表按 z/x/y 取瓦片（TMS 行号自动换算、有索引时走索引 B 树） | ```@mbtiles.Mbtiles``` |
+| GeoPackage | 1.4 | ```gpkg_contents``` 瓦片层记录、```gpkg_tile_matrix_set```、瓦片表按 z/x/y 取瓦片 | ```@geopackage.Geopackage``` |
 | SQLite | 3 | 文件头、B 树页头与单元指针、记录头与列值（整数/浮点/文本/二进制）、溢出页链、整表遍历 | ```@sqlite``` |
 
-包之间只向下依赖：```pmtiles``` 与 ```mbtiles``` 各自只用 ```sqlite``` 和 ```tilemath```；```sqlite``` 可以单独拿去读任何 SQLite 文件。
+包之间只向下依赖：```pmtiles``` 与 ```mbtiles``` 各自只用 ```sqlite``` 和 ```tilemath```；```geopackage``` 只用 ```sqlite```；```sqlite``` 可以单独拿去读任何 SQLite 文件。
 
 ## 格式速查
 
@@ -63,6 +64,7 @@ moon add qqq66668/moontiles
 import {
   "qqq66668/moontiles/pmtiles",
   "qqq66668/moontiles/mbtiles",
+  "qqq66668/moontiles/geopackage",
   "qqq66668/moontiles/tilemath",
   "qqq66668/moontiles/sqlite",
 }
@@ -87,6 +89,22 @@ let format = db.metadata("format")
 let tile = db.tile(0, 0, 0)
 `````````
 
+GeoPackage —— 读取瓦片层记录与瓦片：
+
+`````````moonbit
+let gpkg = @geopackage.Geopackage::from_bytes(bytes)
+let contents = gpkg.contents()
+let matrix = gpkg.tile_matrix_set()
+let tile = gpkg.tile(0, 0, 0)
+`````````
+
+大于内存的文件用区间读取入口，不改变 ```from_bytes``` 的用法：
+
+`````````moonbit
+let file = @pmtiles.PmtilesFile::from_range_reader(read_range)
+let db = @mbtiles.Mbtiles::from_range_reader(read_range)
+`````````
+
 ## 命令行
 
 内置一份 PMTiles 与一份 MBTiles 样例，直接打印解析结果：
@@ -103,6 +121,9 @@ max zoom1
 root entries1
 tile data length8
 tile length2
+tile length2
+tile length2
+tile length2
 tile not found
 moontiles mbtiles demo
 metadata pairs2
@@ -113,7 +134,7 @@ tile length4
 
 ## 测试与门禁
 
-101 个用例，```--target wasm-gc``` 与 ```--target js``` 各 101 passed；变异脚本把四处关键判断改错，四处都会让测试变红（4/4）。
+119 个用例，```--target wasm-gc``` 与 ```--target js``` 各 119 passed；变异脚本把四处关键判断改错，四处都会让测试变红（4/4）。
 
 `````````bash
 moon fmt --check
@@ -128,23 +149,23 @@ CI 分三个作业：```gate```（格式 / 类型 / 构建）、```test```（was
 
 ## fixture 与参考实现
 
-测试里内嵌的字节串不是手写数据：SQLite / MBTiles 的 fixture 由 ```tools/fixtures.py``` 用 Python 标准库 ```sqlite3``` 生成（页大小固定 512），```tools/fixture_check.py``` 每次重新生成并与内嵌字节逐条比哈希。每条 fixture 的来源、字节数与哈希见 [docs/fixtures.md](docs/fixtures.md) 与清单 ```tools/fixtures.json```。
+测试里内嵌的字节串不是手写数据：SQLite / MBTiles / GeoPackage 的 fixture 由 ```tools/fixtures.py``` 用 Python 标准库 ```sqlite3``` 生成（页大小固定 512），```tools/fixture_check.py``` 每次重新生成并与内嵌字节逐条比哈希；多段拼接的 fixture 按拼接后的完整字节计一条。每条 fixture 的来源、字节数与哈希见 [docs/fixtures.md](docs/fixtures.md) 与清单 ```tools/fixtures.json```。
 
 PMTiles 侧用参考实现 ```pmtiles``` 3.8.1 生成 fixture 并对拍：97 组 (z, x, y) 的 tile_id 逐项一致，目录的 tile_id / offset / length / run_length 四列逐项一致。参考实现只用于生成 fixture 与对拍，不进运行时依赖。
 
 ## 边界
 
-只读，不写入任何容器；不做瓦片渲染、投影变换与大地线计算；矢量瓦片内容原样透传、不解码。GeoPackage 1.4 瓦片表在后续计划里。
+只读，不写入任何容器；不做瓦片渲染、投影变换与大地线计算；矢量瓦片内容原样透传、不解码。瓦片解压只支持 ```1```（none）与 ```2```（gzip）两个取值；```3```（brotli）与 ```4```（zstd）返回明确错误，不静默返回压缩字节。GeoPackage 只读瓦片层（```gpkg_contents``` 里 ```data_type = 'tiles'``` 的表），不读要素表，也不解析 ```gpkg_tile_matrix``` 的分级参数。
 
 ## 许可与参考
 
-Apache-2.0。规范依据 [PMTiles v3 spec](https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md)、[MBTiles 1.3 spec](https://github.com/mapbox/mbtiles-spec/blob/master/1.3/spec.md)、[SQLite 文件格式](https://www.sqlite.org/fileformat2.html)。gzip 解压依赖 ```moonbit-community/flate```（Apache-2.0，未复制代码）。
+Apache-2.0。规范依据 [PMTiles v3 spec](https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md)、[MBTiles 1.3 spec](https://github.com/mapbox/mbtiles-spec/blob/master/1.3/spec.md)、[SQLite 文件格式](https://www.sqlite.org/fileformat2.html)。gzip 解压依赖 ```moonbitlang/core/compress/gzip```（实验性包，已在 ```pmtiles/moon.pkg``` 的 ```options("allow-experimental-packages": ["moonbitlang/core/compress/gzip"])``` 中声明，未复制代码）。
 
 ## 开发回顾
 
 **结构**：按容器层级拆包，每层只依赖下一层；SQLite 层不假设调用方在读瓦片，因此可以单独用于任何 SQLite 文件。
 
-**取舍**：gzip 不自己实现，复用生态里成熟的 ```moonbit-community/flate```，把范围收敛到容器解析本身；记录正文跨页时走溢出页链而不是直接拒绝，避免把合法文件判成非法。
+**取舍**：gzip 不自己实现，复用核心库的 ```moonbitlang/core/compress/gzip```，把范围收敛到容器解析本身；记录正文跨页时走溢出页链而不是直接拒绝，避免把合法文件判成非法。
 
 **验证**：测试素材由独立来源产生 —— PMTiles 用参考实现生成并对拍，SQLite / MBTiles 用 Python 标准库真实写库；另有变异脚本证明判据有判别力。
 

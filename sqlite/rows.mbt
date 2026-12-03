@@ -71,6 +71,12 @@ pub fn read_table_rows(
         stack.push(child)
         i = i + 1
       }
+      stack.push(
+        (byte_at(data, header_offset + 8) << 24) |
+        (byte_at(data, header_offset + 9) << 16) |
+        (byte_at(data, header_offset + 10) << 8) |
+        byte_at(data, header_offset + 11),
+      )
     } else {
       return Err(
         "sqlite: page is neither a table leaf nor a table interior page",

@@ -87,12 +87,69 @@ def build_cli_demo(path):
     conn.close()
 
 
+def build_tiles_indexed(path):
+    """1000 条瓦片行 + (zoom_level, tile_column, tile_row) 唯一索引。"""
+    conn = _open(path)
+    conn.execute("CREATE TABLE metadata (name text, value text)")
+    conn.execute(TILES_DDL)
+    conn.execute(
+        "CREATE UNIQUE INDEX tile_index ON tiles "
+        "(zoom_level, tile_column, tile_row)"
+    )
+    conn.execute("INSERT INTO metadata VALUES (?, ?)", ("format", "png"))
+    rows = [(10, i, 0, bytes([i % 256, 0xAB])) for i in range(1000)]
+    conn.executemany("INSERT INTO tiles VALUES (?, ?, ?, ?)", rows)
+    conn.commit()
+    conn.close()
+
+
+def build_geopackage_tiles(path):
+    """GeoPackage 1.4 最小瓦片库：gpkg_contents + gpkg_tile_matrix_set + tiles。"""
+    conn = _open(path)
+    conn.execute(
+        "CREATE TABLE gpkg_contents (table_name text, data_type text, "
+        "identifier text, description text, last_change text, min_x real, "
+        "min_y real, max_x real, max_y real, srs_id integer)"
+    )
+    conn.execute(
+        "CREATE TABLE gpkg_tile_matrix_set (table_name text, srs_id integer, "
+        "min_x real, min_y real, max_x real, max_y real)"
+    )
+    conn.execute(
+        "CREATE TABLE tiles (id integer primary key autoincrement, "
+        "zoom_level integer, tile_column integer, tile_row integer, "
+        "tile_data blob)"
+    )
+    conn.execute(
+        "INSERT INTO gpkg_contents VALUES ('tiles','tiles','demo-tiles',"
+        "'demo layer','2026-01-01T00:00:00Z',-180.0,-85.0,180.0,85.0,4326)"
+    )
+    conn.execute(
+        "INSERT INTO gpkg_tile_matrix_set VALUES ('tiles',4326,"
+        "-180.0,-85.0,180.0,85.0)"
+    )
+    conn.execute(
+        "INSERT INTO tiles (zoom_level, tile_column, tile_row, tile_data) "
+        "VALUES (0, 0, 0, ?)",
+        (bytes([0x89, 0x50, 0x4E, 0x47]),),
+    )
+    conn.execute(
+        "INSERT INTO tiles (zoom_level, tile_column, tile_row, tile_data) "
+        "VALUES (1, 1, 0, ?)",
+        (bytes([0x41, 0x42]),),
+    )
+    conn.commit()
+    conn.close()
+
+
 BUILDERS = {
     "real_overflow": build_real_overflow,
     "metadata_only": build_metadata_only,
     "metadata_and_tiles": build_metadata_and_tiles,
     "tiles": build_tiles,
     "cli_demo": build_cli_demo,
+    "tiles_indexed": build_tiles_indexed,
+    "geopackage_tiles": build_geopackage_tiles,
 }
 
 

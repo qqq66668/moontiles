@@ -9,7 +9,9 @@ python tools/fixture_check.py            # 再生成 + 逐条比对哈希
 python tools/fixture_check.py --bootstrap  # 改了 fixture 后更新清单
 `````````
 
-生成器在 ```tools/fixtures.py```，只用 Python 标准库 ```sqlite3```，页大小固定 512；本机 SQLite 版本 3.50.4。
+生成器在 ```tools/fixtures.py```，只用 Python 标准库 ```sqlite3```，页大小固定 512；本机 SQLite 版本 3.50.4。必须用 ```py -3.14``` 运行：默认 ```python``` 是 3.13 + SQLite 3.53.1，重新生成会让旧 fixture 的字节与清单记录的版本漂移，```--bootstrap``` 还会把旧条目的 ```generator``` 写成 null。
+
+测试里的长字节串可以写成多段 ```b"..." + b"..."``` 拼接（MoonBit 单行字面量超过 65535 列会触发 ```text_segment_excceed``` 警告）；```fixture_check.py``` 会把相邻 ```+``` 连接的字节串合并成一条 fixture 再计哈希，```mbtiles/index_lookup_test.mbt``` 的 31744 字节条目就是 7 段拼接的结果。
 
 ## 清单
 
@@ -17,6 +19,8 @@ python tools/fixture_check.py --bootstrap  # 改了 fixture 后更新清单
 | --- | --- | --- | --- | --- |
 | cmd/moontiles/main.mbt | 0 | 218 | 32d4655acf2aa029 | 参考实现或规范手写，不可再生成 |
 | cmd/moontiles/main.mbt | 1 | 1536 | 0ec2342d88513388 | tools/fixtures.py:build_cli_demo |
+| geopackage/geopackage_test.mbt | 0 | 3584 | bafd476cbb381851 | tools/fixtures.py:build_geopackage_tiles |
+| mbtiles/index_lookup_test.mbt | 0 | 31744 | dfd293b132f1d9e9 | tools/fixtures.py:build_tiles_indexed |
 | mbtiles/mbtiles_test.mbt | 0 | 1536 | 39ded3cb7c03c4c9 | tools/fixtures.py:build_metadata_and_tiles |
 | mbtiles/tile_test.mbt | 0 | 1536 | 6423560abc01dddd | tools/fixtures.py:build_tiles |
 | pmtiles/file_test.mbt | 0 | 218 | 32d4655acf2aa029 | 参考实现或规范手写，不可再生成 |
@@ -32,7 +36,7 @@ python tools/fixture_check.py --bootstrap  # 改了 fixture 后更新清单
 
 ## 两类来源的区别
 
-- **可再生成**：SQLite / MBTiles fixture 由 ```sqlite3``` 现场写库产出，哈希逐字节可复现；这类 fixture 的字节等价于一份可以被任何人重跑出来的证据。
+- **可再生成**：SQLite / MBTiles / GeoPackage fixture 由 ```sqlite3``` 现场写库产出，哈希逐字节可复现；这类 fixture 的字节等价于一份可以被任何人重跑出来的证据。
 - **不可再生成**：PMTiles fixture 由参考实现 ```pmtiles 3.8.1``` 写出（外部依赖不在仓库里），只做哈希防漂移；若要重生成，按测试文件注释里记录的参考版本重跑。
 
 ## 纪律

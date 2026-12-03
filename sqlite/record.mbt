@@ -78,7 +78,7 @@ pub fn read_varint(data : Bytes, start : Int32) -> Result[Varint, String] {
   if start < 0 || start > data.length() {
     return Err("sqlite: varint start is out of range")
   }
-  let mut value = Int64::from_int(0)
+  let mut value = (0).to_int64()
   let mut index = start
   let mut count = 0
   let mut done = false
@@ -87,10 +87,10 @@ pub fn read_varint(data : Bytes, start : Int32) -> Result[Varint, String] {
     index = index + 1
     count = count + 1
     if count == 9 {
-      value = (value << 8) + Int64::from_int(byte)
+      value = (value << 8) + byte.to_int64()
       done = true
     } else {
-      value = (value << 7) + Int64::from_int(byte % 128)
+      value = (value << 7) + (byte % 128).to_int64()
       if byte < 128 {
         done = true
       }
@@ -166,19 +166,19 @@ fn read_double_be(data : Bytes, start : Int32) -> Double {
 ///|
 /// 按大端补码读取有符号整数，length 最大 8 字节。
 fn read_signed_be(data : Bytes, start : Int32, len : Int32) -> Int64 {
-  let mut value = Int64::from_int(0)
+  let mut value = (0).to_int64()
   let mut i = 0
   while i < len {
-    value = value * Int64::from_int(256) +
-      Int64::from_int(data.unsafe_get(start + i).to_int())
+    value = value * (256).to_int64() +
+      data.unsafe_get(start + i).to_int().to_int64()
     i = i + 1
   }
   if len > 0 && len < 8 {
     if data.unsafe_get(start).to_int() >= 128 {
-      let mut power = Int64::from_int(1)
+      let mut power = (1).to_int64()
       let mut k = 0
       while k < len {
-        power = power * Int64::from_int(256)
+        power = power * (256).to_int64()
         k = k + 1
       }
       value = value - power
@@ -202,14 +202,14 @@ pub fn decode_record(data : Bytes) -> Result[Array[RecordValue], String] {
   while i < types.length() {
     let t = types[i]
     let kind = t.kind
-    let mut int_value = Int64::from_int(0)
+    let mut int_value = (0).to_int64()
     let mut real_value = 0.0
     let mut raw : Bytes = b""
     if kind == 1 {
       if t.serial_type == 8 {
-        int_value = Int64::from_int(0)
+        int_value = (0).to_int64()
       } else if t.serial_type == 9 {
-        int_value = Int64::from_int(1)
+        int_value = (1).to_int64()
       } else {
         if pos + t.byte_length > data.length() {
           return Err("sqlite: integer value is truncated")
