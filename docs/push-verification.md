@@ -38,10 +38,12 @@ CI 侧 gate 的失败原因不是本地工具链问题：新版 MoonBit 把 `Int
 
 ## CI 实测
 
-- run：`47106741262`
-- headSha：`61d0059f15dcff39189fff14fcb88675f7c3bce3`
-- 页面：https://github.com/qqq66668/moontiles/actions/runs/47106741262
+- run：`47107233143`
+- headSha：`27d318b5c365a1d7b5a8f8cc0c7660c1dba0940f`
+- 页面：https://github.com/qqq66668/moontiles/actions/runs/47107233143
 - 结论：`success`
+
+该 run 验证的是除本文件最后一次引用更新之外的全部内容；之后若只改本文件的 run 编号，不改变代码与门禁结果。
 
 | 作业 | 结论 |
 | --- | --- |
@@ -67,7 +69,7 @@ CI 侧 gate 的失败原因不是本地工具链问题：新版 MoonBit 把 `Int
 ## 回退点
 
 - PRE_PUSH_HEAD = `505386a7233cd2779e85b10999287a2579c38d24`
-- 本次推送后的 HEAD = `61d0059f15dcff39189fff14fcb88675f7c3bce3`
+- 本次推送后的 HEAD = `27d318b5c365a1d7b5a8f8cc0c7660c1dba0940f`
 - 如推送后发现问题：`git reset --hard 505386a`
 
 ## 提交作者
