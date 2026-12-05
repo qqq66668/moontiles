@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 未发布
+
+修复索引误判与 GeoPackage 分页入口缺失（驳回整改）。
+
+- MBTiles / GeoPackage：只有建库语句恰好声明 `(zoom_level, tile_column, tile_row)` 升序三列时才启用索引；列序不同、覆盖索引、`DESC`、部分索引一律回退全表，不再把实际存在的瓦片判成 `None`。
+- `find_rowid_by_index` 只接受前三个整数加末列整数 rowid 的索引记录；布局或编码不符返回错误，调用方回退全表。
+- GeoPackage：修正索引识别只遍历 `table` 项、从不收集 `index` 项的问题（此前 `index_root` 恒为 -1，索引分支不可达）。
+- GeoPackage 新增 `Geopackage::from_range(@sqlite.PageSource)` 与 `page_reads()` / `reset_page_reads()`；`from_bytes` 行为不变。
+- 测试：新增 11 个用例（索引列序、覆盖索引、GeoPackage 索引命中与回退、分页入口对拍），总数 119 → 130；变异检查新增索引布局判据，4 → 5。
+- 文档：README、docs/geopackage-index.md 改为「索引命中时加速；未命中或布局不符时回退全表」。
+
 ## 0.2.0
 
 新增 PMTiles 瓦片解压、MBTiles 索引查询、流式读取入口与 GeoPackage 1.4 瓦片层。

@@ -205,18 +205,14 @@ fn parse_index_cell(
 
 ///|
 /// 比较索引记录的三个键与目标 (z, x, y)；-1 小于、0 相等、1 大于。
-fn compare_index_values(
-  values : Array[RecordValue],
+fn compare_index_key(
+  kz : Int32,
+  kx : Int32,
+  ky : Int32,
   z : Int32,
   x : Int32,
   y : Int32,
 ) -> Int32 {
-  if values.length() < 3 {
-    return 0 - 2
-  }
-  let kz = values[0].int_value.to_int()
-  let kx = values[1].int_value.to_int()
-  let ky = values[2].int_value.to_int()
   if kz < z {
     return 0 - 1
   }
@@ -239,7 +235,42 @@ fn compare_index_values(
 }
 
 ///|
+/// 把一条索引记录解成 (z, x, y, rowid)。
+///
+/// 索引键必须是前三个整数加末列整数 rowid；编码不符或没有 rowid 时返回错误，
+/// 调用方据此退回全表扫描，不把「索引读不懂」当成「瓦片不存在」。
+fn index_key_of(
+  values : Array[RecordValue],
+) -> Result[(Int32, Int32, Int32, Int64), String] {
+  if values.length() < 4 {
+    return Err("sqlite: index key has fewer than 4 columns")
+  }
+  let mut i = 0
+  while i < 3 {
+    if values[i].kind != 1 {
+      return Err("sqlite: index key is not an integer (z, x, y) triple")
+    }
+    i = i + 1
+  }
+  let last = values[values.length() - 1]
+  if last.kind != 1 {
+    return Err("sqlite: index key has no integer rowid")
+  }
+  Ok(
+    (
+      values[0].int_value.to_int(),
+      values[1].int_value.to_int(),
+      values[2].int_value.to_int(),
+      last.int_value,
+    ),
+  )
+}
+
+///|
 /// 在索引 B 树上按 (z, x, y) 查找行号；索引不存在时由调用方回退。
+///
+/// 只信任「前三个整数是 z/x/y、末列整数是 rowid」的索引记录；
+/// 其他布局返回错误而不是 Ok(None)，避免把索引结构不符误判成瓦片不存在。
 pub fn find_rowid_by_index(
   source : PageSource,
   index_root : Int32,
@@ -282,12 +313,14 @@ pub fn find_rowid_by_index(
           Ok(v) => v
           Err(msg) => return Err(msg)
         }
-        let cmp = compare_index_values(values, z, x, y)
+        let key = match index_key_of(values) {
+          Ok(k) => k
+          Err(msg) => return Err(msg)
+        }
+        let (kz, kx, ky, rowid) = key
+        let cmp = compare_index_key(kz, kx, ky, z, x, y)
         if cmp == 0 {
-          if values.length() < 4 {
-            return Err("sqlite: index key has no rowid")
-          }
-          return Ok(Some(values[3].int_value))
+          return Ok(Some(rowid))
         }
         if cmp > 0 {
           return Ok(None)
@@ -314,10 +347,12 @@ pub fn find_rowid_by_index(
           Ok(v) => v
           Err(msg) => return Err(msg)
         }
-        let cmp = compare_index_values(values, z, x, y)
-        if cmp < 0 - 1 {
-          return Err("sqlite: index key is malformed")
+        let key = match index_key_of(values) {
+          Ok(k) => k
+          Err(msg) => return Err(msg)
         }
+        let (kz, kx, ky, _) = key
+        let cmp = compare_index_key(kz, kx, ky, z, x, y)
         if cmp >= 0 {
           chosen = child
           break

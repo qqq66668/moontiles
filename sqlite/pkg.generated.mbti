@@ -18,6 +18,8 @@ pub fn find_table_payload(PageSource, Int32, Int64) -> Result[Bytes?, String]
 
 pub fn header_size() -> Int32
 
+pub fn index_declares_columns(String, Array[String]) -> Bool
+
 pub fn page_header_start(Int32, DbHeader) -> Int32
 
 pub fn parse_db_header(Bytes) -> Result[DbHeader, String]

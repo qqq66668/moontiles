@@ -46,14 +46,14 @@ fn Mbtiles::from_source(source : @sqlite.PageSource) -> Result[Mbtiles, String] 
         metadata_root = values[3].int_value.to_int()
       } else if name == "tiles" {
         tiles_root = values[3].int_value.to_int()
-      } else if kind == "index" && table == "tiles" {
+      } else if kind == "index" && table == "tiles" && values.length() >= 5 {
         let sql = match text_of(values[4].bytes) {
           Some(t) => t
           None => ""
         }
-        if sql.contains("zoom_level") &&
-          sql.contains("tile_column") &&
-          sql.contains("tile_row") {
+        if @sqlite.index_declares_columns(sql, [
+            "zoom_level", "tile_column", "tile_row",
+          ]) {
           index_root = values[3].int_value.to_int()
         }
       }
@@ -167,8 +167,8 @@ pub fn Mbtiles::metadata(
 ///|
 /// 按 z/x/y 取瓦片；MBTiles 的行号是 TMS 约定，需要用 2^z - 1 - y 换算。
 ///
-/// 有 (zoom_level, tile_column, tile_row) 索引时走索引 B 树定位行号，
-/// 再按行号在表 B 树上二分；没有索引时才回退到全表遍历。
+/// 索引声明恰好是 (zoom_level, tile_column, tile_row) 升序三列时才走索引 B 树；
+/// 索引未命中即返回 None，索引布局或键编码不符时回退全表遍历。
 /// 找不到对应瓦片时返回 None，表结构不符时返回错误说明。
 pub fn Mbtiles::tile(
   self : Mbtiles,
@@ -179,33 +179,67 @@ pub fn Mbtiles::tile(
   let n = 1 << z
   let tms_row = n - 1 - y
   if self.index_root >= 1 {
-    let rowid = match
-      @sqlite.find_rowid_by_index(self.source, self.index_root, z, x, tms_row) {
-      Ok(r) => r
-      Err(msg) => return Err(msg)
+    match self.tile_from_index(z, x, tms_row) {
+      Ok(Some(bytes)) => return Ok(Some(bytes))
+      Ok(None) => return Ok(None)
+      Err(_) => ()
     }
-    let found = match rowid {
-      None => return Ok(None)
-      Some(id) => id
-    }
-    let payload = match
-      @sqlite.find_table_payload(self.source, self.tiles_root, found) {
-      Ok(p) => p
-      Err(msg) => return Err(msg)
-    }
-    let body = match payload {
-      None => return Ok(None)
-      Some(b) => b
-    }
-    let values = match @sqlite.decode_record(body) {
-      Ok(v) => v
-      Err(msg) => return Err(msg)
-    }
-    if values.length() < 4 {
-      return Err("mbtiles: tile row has fewer than 4 columns")
-    }
-    return Ok(Some(values[3].bytes))
   }
+  self.tile_from_table(z, x, tms_row)
+}
+
+///|
+/// 走索引分支：索引只用于定位行号，取到正文后再核对三列，防止索引语义不符时取错行。
+fn Mbtiles::tile_from_index(
+  self : Mbtiles,
+  z : Int32,
+  x : Int32,
+  tms_row : Int32,
+) -> Result[Bytes?, String] {
+  let rowid = match
+    @sqlite.find_rowid_by_index(self.source, self.index_root, z, x, tms_row) {
+    Ok(r) => r
+    Err(msg) => return Err(msg)
+  }
+  let found = match rowid {
+    None => return Ok(None)
+    Some(id) => id
+  }
+  let payload = match
+    @sqlite.find_table_payload(self.source, self.tiles_root, found) {
+    Ok(p) => p
+    Err(msg) => return Err(msg)
+  }
+  let body = match payload {
+    None => return Err("mbtiles: index points to a missing tile row")
+    Some(b) => b
+  }
+  let values = match @sqlite.decode_record(body) {
+    Ok(v) => v
+    Err(msg) => return Err(msg)
+  }
+  if values.length() < 4 {
+    return Err("mbtiles: tile row has fewer than 4 columns")
+  }
+  if values[0].kind != 1 || values[1].kind != 1 || values[2].kind != 1 {
+    return Err("mbtiles: tile row key columns are not integers")
+  }
+  if values[0].int_value.to_int() != z ||
+    values[1].int_value.to_int() != x ||
+    values[2].int_value.to_int() != tms_row {
+    return Err("mbtiles: index row does not match the requested tile")
+  }
+  Ok(Some(values[3].bytes))
+}
+
+///|
+/// 全表遍历分支：索引缺失或不可用时按 (z, x, tms_row) 线性查找。
+fn Mbtiles::tile_from_table(
+  self : Mbtiles,
+  z : Int32,
+  x : Int32,
+  tms_row : Int32,
+) -> Result[Bytes?, String] {
   let rows = match
     @sqlite.read_table_values_paged(self.source, self.tiles_root) {
     Ok(r) => r

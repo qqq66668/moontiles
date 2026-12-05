@@ -25,6 +25,41 @@
       "generator": "geopackage_tiles"
     },
     {
+      "file": "geopackage/index_fallback_test.mbt",
+      "index": 0,
+      "bytes": 13312,
+      "sha256": "61749ef6e7d7e972e1187457406ffe81157340fa4ddf77d60bfbd0cbc916e50c",
+      "generator": "geopackage_index_zxy"
+    },
+    {
+      "file": "geopackage/index_fallback_test.mbt",
+      "index": 1,
+      "bytes": 6144,
+      "sha256": "0b7225a29787a4390a47720ddb58be99eaaa4dd73253d60d7a5545faf2ab3eee",
+      "generator": "geopackage_index_reordered"
+    },
+    {
+      "file": "geopackage/index_fallback_test.mbt",
+      "index": 2,
+      "bytes": 6144,
+      "sha256": "77bb24fafd4b46f570f872b7e0316f92a7c679b215846b0fbde53a824bf74076",
+      "generator": "geopackage_index_covering"
+    },
+    {
+      "file": "mbtiles/index_fallback_test.mbt",
+      "index": 0,
+      "bytes": 4096,
+      "sha256": "acd6f31338622c33320eaa648545f23626018e6c55e09929a0021a6ef23b0778",
+      "generator": "tiles_index_reordered"
+    },
+    {
+      "file": "mbtiles/index_fallback_test.mbt",
+      "index": 1,
+      "bytes": 4096,
+      "sha256": "4fdc22b836cd37ccbe907fdfaef45d30fb15259007bd8ed6dab0eed9a07ddc9f",
+      "generator": "tiles_index_covering"
+    },
+    {
       "file": "mbtiles/index_lookup_test.mbt",
       "index": 0,
       "bytes": 31744,

@@ -20,6 +20,7 @@ MUTATIONS = [
     ("pmtiles/pmtiles.mbt", "read_byte(data, 0) == 0x50", "read_byte(data, 0) == 0x51", "wrong magic byte"),
     ("sqlite/record.mbt", "(serial_type - 12) / 2", "(serial_type - 12) / 3", "wrong blob length"),
     ("sqlite/table.mbt", "    let mut left = usable - 4", "    let mut left = usable - 5", "wrong overflow page payload size"),
+    ("sqlite/schema.mbt", "    if !column_declared_as(part.trim(), columns[index]) {", "    if false {", "accepts any index layout"),
 ]
 
 

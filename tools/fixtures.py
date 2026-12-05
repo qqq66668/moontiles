@@ -103,6 +103,155 @@ def build_tiles_indexed(path):
     conn.close()
 
 
+def build_tiles_index_reordered(path):
+    """60 条瓦片行 + 列序为 (tile_row, tile_column, zoom_level) 的唯一索引。"""
+    conn = _open(path)
+    conn.execute("CREATE TABLE metadata (name text, value text)")
+    conn.execute(TILES_DDL)
+    conn.execute(
+        "CREATE UNIQUE INDEX tile_index ON tiles "
+        "(tile_row, tile_column, zoom_level)"
+    )
+    conn.execute("INSERT INTO metadata VALUES (?, ?)", ("format", "png"))
+    rows = [(10, i, 0, bytes([i % 256, 0xCD])) for i in range(60)]
+    conn.executemany("INSERT INTO tiles VALUES (?, ?, ?, ?)", rows)
+    conn.commit()
+    conn.close()
+
+
+def build_tiles_index_covering(path):
+    """60 条瓦片行 + 四列覆盖索引，行号不在索引记录的第 4 列。"""
+    conn = _open(path)
+    conn.execute("CREATE TABLE metadata (name text, value text)")
+    conn.execute(TILES_DDL)
+    conn.execute(
+        "CREATE INDEX tile_index ON tiles "
+        "(zoom_level, tile_column, tile_row, tile_data)"
+    )
+    conn.execute("INSERT INTO metadata VALUES (?, ?)", ("format", "png"))
+    rows = [(10, i, 0, bytes([i % 256, 0xCE])) for i in range(60)]
+    conn.executemany("INSERT INTO tiles VALUES (?, ?, ?, ?)", rows)
+    conn.commit()
+    conn.close()
+
+
+def build_geopackage_index_zxy(path):
+    """300 条瓦片行 + (zoom_level, tile_column, tile_row) 唯一索引。"""
+    conn = _open(path)
+    conn.execute(
+        "CREATE TABLE gpkg_contents (table_name text, data_type text, "
+        "identifier text, description text, last_change text, min_x real, "
+        "min_y real, max_x real, max_y real, srs_id integer)"
+    )
+    conn.execute(
+        "CREATE TABLE gpkg_tile_matrix_set (table_name text, srs_id integer, "
+        "min_x real, min_y real, max_x real, max_y real)"
+    )
+    conn.execute(
+        "CREATE TABLE tiles (id integer primary key autoincrement, "
+        "zoom_level integer, tile_column integer, tile_row integer, "
+        "tile_data blob)"
+    )
+    conn.execute(
+        "CREATE UNIQUE INDEX tile_index ON tiles "
+        "(zoom_level, tile_column, tile_row)"
+    )
+    conn.execute(
+        "INSERT INTO gpkg_contents VALUES ('tiles','tiles','demo-tiles',"
+        "'demo layer','2026-01-01T00:00:00Z',-180.0,-85.0,180.0,85.0,4326)"
+    )
+    conn.execute(
+        "INSERT INTO gpkg_tile_matrix_set VALUES ('tiles',4326,"
+        "-180.0,-85.0,180.0,85.0)"
+    )
+    rows = [(10, i, 0, bytes([i % 256, 0xD1])) for i in range(300)]
+    conn.executemany(
+        "INSERT INTO tiles (zoom_level, tile_column, tile_row, tile_data) "
+        "VALUES (?, ?, ?, ?)",
+        rows,
+    )
+    conn.commit()
+    conn.close()
+
+
+def build_geopackage_index_reordered(path):
+    """60 条瓦片行 + 列序为 (tile_row, tile_column, zoom_level) 的索引。"""
+    conn = _open(path)
+    conn.execute(
+        "CREATE TABLE gpkg_contents (table_name text, data_type text, "
+        "identifier text, description text, last_change text, min_x real, "
+        "min_y real, max_x real, max_y real, srs_id integer)"
+    )
+    conn.execute(
+        "CREATE TABLE gpkg_tile_matrix_set (table_name text, srs_id integer, "
+        "min_x real, min_y real, max_x real, max_y real)"
+    )
+    conn.execute(
+        "CREATE TABLE tiles (id integer primary key autoincrement, "
+        "zoom_level integer, tile_column integer, tile_row integer, "
+        "tile_data blob)"
+    )
+    conn.execute(
+        "CREATE UNIQUE INDEX tile_index ON tiles "
+        "(tile_row, tile_column, zoom_level)"
+    )
+    conn.execute(
+        "INSERT INTO gpkg_contents VALUES ('tiles','tiles','demo-tiles',"
+        "'demo layer','2026-01-01T00:00:00Z',-180.0,-85.0,180.0,85.0,4326)"
+    )
+    conn.execute(
+        "INSERT INTO gpkg_tile_matrix_set VALUES ('tiles',4326,"
+        "-180.0,-85.0,180.0,85.0)"
+    )
+    rows = [(10, i, 0, bytes([i % 256, 0xD2])) for i in range(60)]
+    conn.executemany(
+        "INSERT INTO tiles (zoom_level, tile_column, tile_row, tile_data) "
+        "VALUES (?, ?, ?, ?)",
+        rows,
+    )
+    conn.commit()
+    conn.close()
+
+
+def build_geopackage_index_covering(path):
+    """60 条瓦片行 + 四列覆盖索引，行号不在索引记录的第 4 列。"""
+    conn = _open(path)
+    conn.execute(
+        "CREATE TABLE gpkg_contents (table_name text, data_type text, "
+        "identifier text, description text, last_change text, min_x real, "
+        "min_y real, max_x real, max_y real, srs_id integer)"
+    )
+    conn.execute(
+        "CREATE TABLE gpkg_tile_matrix_set (table_name text, srs_id integer, "
+        "min_x real, min_y real, max_x real, max_y real)"
+    )
+    conn.execute(
+        "CREATE TABLE tiles (id integer primary key autoincrement, "
+        "zoom_level integer, tile_column integer, tile_row integer, "
+        "tile_data blob)"
+    )
+    conn.execute(
+        "CREATE INDEX tile_index ON tiles "
+        "(zoom_level, tile_column, tile_row, tile_data)"
+    )
+    conn.execute(
+        "INSERT INTO gpkg_contents VALUES ('tiles','tiles','demo-tiles',"
+        "'demo layer','2026-01-01T00:00:00Z',-180.0,-85.0,180.0,85.0,4326)"
+    )
+    conn.execute(
+        "INSERT INTO gpkg_tile_matrix_set VALUES ('tiles',4326,"
+        "-180.0,-85.0,180.0,85.0)"
+    )
+    rows = [(10, i, 0, bytes([i % 256, 0xD3])) for i in range(60)]
+    conn.executemany(
+        "INSERT INTO tiles (zoom_level, tile_column, tile_row, tile_data) "
+        "VALUES (?, ?, ?, ?)",
+        rows,
+    )
+    conn.commit()
+    conn.close()
+
+
 def build_geopackage_tiles(path):
     """GeoPackage 1.4 最小瓦片库：gpkg_contents + gpkg_tile_matrix_set + tiles。"""
     conn = _open(path)
@@ -149,7 +298,12 @@ BUILDERS = {
     "tiles": build_tiles,
     "cli_demo": build_cli_demo,
     "tiles_indexed": build_tiles_indexed,
+    "tiles_index_reordered": build_tiles_index_reordered,
+    "tiles_index_covering": build_tiles_index_covering,
     "geopackage_tiles": build_geopackage_tiles,
+    "geopackage_index_zxy": build_geopackage_index_zxy,
+    "geopackage_index_reordered": build_geopackage_index_reordered,
+    "geopackage_index_covering": build_geopackage_index_covering,
 }
 
 

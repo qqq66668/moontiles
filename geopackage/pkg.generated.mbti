@@ -31,6 +31,9 @@ pub struct Geopackage {
 }
 pub fn Geopackage::contents(Self) -> Contents
 pub fn Geopackage::from_bytes(Bytes) -> Result[Self, String]
+pub fn Geopackage::from_range(@sqlite.PageSource) -> Result[Self, String]
+pub fn Geopackage::page_reads(Self) -> Int32
+pub fn Geopackage::reset_page_reads(Self) -> Unit
 pub fn Geopackage::tile(Self, Int32, Int32, Int32) -> Result[Bytes?, String]
 pub fn Geopackage::tile_matrix_set(Self) -> TileMatrixSet
 

@@ -66,26 +66,18 @@ fn real_at(values : Array[@sqlite.RecordValue], index : Int32) -> Double {
 }
 
 ///|
-/// 判断 haystack 是否包含 needle（按字节扫描，够用且不依赖额外库）。
-fn contains_name(haystack : String, needle : String) -> Bool {
-  let h = haystack.length()
-  let n = needle.length()
-  if n == 0 || h < n {
-    return false
+/// 从完整 GeoPackage 字节构造。
+pub fn Geopackage::from_bytes(data : Bytes) -> Result[Geopackage, String] {
+  let source = match @sqlite.PageSource::from_bytes(data) {
+    Ok(s) => s
+    Err(msg) => return Err(msg)
   }
-  let mut i = 0
-  while i + n <= h {
-    if haystack[i:i + n] == needle {
-      return true
-    }
-    i = i + 1
-  }
-  false
+  Geopackage::from_range(source)
 }
 
 ///|
-/// 从分页数据源构造：读取 schema、gpkg_contents 与 gpkg_tile_matrix_set。
-fn Geopackage::from_source(
+/// 从已有的分页数据源构造：读取 schema、gpkg_contents 与 gpkg_tile_matrix_set。
+pub fn Geopackage::from_range(
   source : @sqlite.PageSource,
 ) -> Result[Geopackage, String] {
   let schema = match @sqlite.read_table_values_paged(source, 1) {
@@ -95,20 +87,29 @@ fn Geopackage::from_source(
   let mut contents_root = 0 - 1
   let mut matrix_set_root = 0 - 1
   let tables : Array[(String, Int32)] = []
+  let indexes : Array[(String, Int32, String)] = []
   let mut i = 0
   while i < schema.length() {
     let values = schema[i]
     if values.length() >= 4 {
       let kind = text_or_empty(values[0].bytes)
       let name = text_or_empty(values[1].bytes)
+      let owner = text_or_empty(values[2].bytes)
+      let root = values[3].int_value.to_int()
       if kind == "table" {
-        let root = values[3].int_value.to_int()
         tables.push((name, root))
         if name == "gpkg_contents" {
           contents_root = root
         } else if name == "gpkg_tile_matrix_set" {
           matrix_set_root = root
         }
+      } else if kind == "index" {
+        let sql = if values.length() > 4 {
+          text_or_empty(values[4].bytes)
+        } else {
+          ""
+        }
+        indexes.push((owner, root, sql))
       }
     }
     i = i + 1
@@ -152,13 +153,16 @@ fn Geopackage::from_source(
     }
     k = k + 1
   }
-  // 索引名由建库方自定（如 tile_index、tiles_zxy、idx_tiles），
-  // 这里按「名字包含表名」识别，取第一个命中的索引根页。
+  // 只认属于该瓦片表、且声明恰好是 (zoom_level, tile_column, tile_row)
+  // 升序三列的索引；名字像索引不算依据。
   let mut index_root = 0 - 1
   let mut ki = 0
-  while ki < tables.length() {
-    let (iname, iroot) = tables[ki]
-    if iroot >= 1 && iname != table_name && contains_name(iname, table_name) {
+  while ki < indexes.length() {
+    let (owner, iroot, isql) = indexes[ki]
+    if owner == table_name &&
+      @sqlite.index_declares_columns(isql, [
+        "zoom_level", "tile_column", "tile_row",
+      ]) {
       index_root = iroot
       break
     }
@@ -232,16 +236,6 @@ fn Geopackage::from_source(
 }
 
 ///|
-/// 从完整 GeoPackage 字节构造。
-pub fn Geopackage::from_bytes(data : Bytes) -> Result[Geopackage, String] {
-  let source = match @sqlite.PageSource::from_bytes(data) {
-    Ok(s) => s
-    Err(msg) => return Err(msg)
-  }
-  Geopackage::from_source(source)
-}
-
-///|
 /// gpkg_contents 中的瓦片层记录。
 pub fn Geopackage::contents(self : Geopackage) -> Contents {
   self.contents
@@ -254,10 +248,24 @@ pub fn Geopackage::tile_matrix_set(self : Geopackage) -> TileMatrixSet {
 }
 
 ///|
+/// 已读取的页数，用于观察单次查询的页访问量。
+pub fn Geopackage::page_reads(self : Geopackage) -> Int32 {
+  self.source.page_reads()
+}
+
+///|
+/// 把页读计数清零。
+pub fn Geopackage::reset_page_reads(self : Geopackage) -> Unit {
+  self.source.reset_page_reads()
+}
+
+///|
 /// 按 z/x/y 取瓦片；GeoPackage 的 tile_row 与瓦片矩阵同向，不做 TMS 翻转。
 ///
+/// 索引声明恰好是 (zoom_level, tile_column, tile_row) 升序三列时才走索引 B 树；
+/// 索引未命中即返回 None，索引布局或键编码不符时回退全表遍历。
 /// 瓦片表带 `id` 列时列值为 id、zoom、column、row、data，否则为 zoom、column、
-/// row、data；按行数判断布局。找不到返回 None。
+/// row、data；按列数判断布局。找不到返回 None。
 pub fn Geopackage::tile(
   self : Geopackage,
   z : Int32,
@@ -265,37 +273,73 @@ pub fn Geopackage::tile(
   y : Int32,
 ) -> Result[Bytes?, String] {
   if self.index_root >= 1 {
-    let rowid = match
-      @sqlite.find_rowid_by_index(self.source, self.index_root, z, x, y) {
-      Ok(r) => r
-      Err(msg) => return Err(msg)
+    match self.tile_from_index(z, x, y) {
+      Ok(Some(bytes)) => return Ok(Some(bytes))
+      Ok(None) => return Ok(None)
+      Err(_) => ()
     }
-    let found = match rowid {
-      None => return Ok(None)
-      Some(id) => id
-    }
-    let payload = match
-      @sqlite.find_table_payload(self.source, self.tile_root, found) {
-      Ok(p) => p
-      Err(msg) => return Err(msg)
-    }
-    let body = match payload {
-      None => return Ok(None)
-      Some(b) => b
-    }
-    let values = match @sqlite.decode_record(body) {
-      Ok(v) => v
-      Err(msg) => return Err(msg)
-    }
-    let mut base = 0
-    if values.length() >= 5 {
-      base = 1
-    }
-    if values.length() < base + 4 {
-      return Err("geopackage: tile row has fewer than 4 columns")
-    }
-    return Ok(Some(values[base + 3].bytes))
   }
+  self.tile_from_table(z, x, y)
+}
+
+///|
+/// 走索引分支：索引只用于定位行号，取到正文后再核对三列，防止索引语义不符时取错行。
+fn Geopackage::tile_from_index(
+  self : Geopackage,
+  z : Int32,
+  x : Int32,
+  y : Int32,
+) -> Result[Bytes?, String] {
+  let rowid = match
+    @sqlite.find_rowid_by_index(self.source, self.index_root, z, x, y) {
+    Ok(r) => r
+    Err(msg) => return Err(msg)
+  }
+  let found = match rowid {
+    None => return Ok(None)
+    Some(id) => id
+  }
+  let payload = match
+    @sqlite.find_table_payload(self.source, self.tile_root, found) {
+    Ok(p) => p
+    Err(msg) => return Err(msg)
+  }
+  let body = match payload {
+    None => return Err("geopackage: index points to a missing tile row")
+    Some(b) => b
+  }
+  let values = match @sqlite.decode_record(body) {
+    Ok(v) => v
+    Err(msg) => return Err(msg)
+  }
+  let mut base = 0
+  if values.length() >= 5 {
+    base = 1
+  }
+  if values.length() < base + 4 {
+    return Err("geopackage: tile row has fewer than 4 columns")
+  }
+  if values[base].kind != 1 ||
+    values[base + 1].kind != 1 ||
+    values[base + 2].kind != 1 {
+    return Err("geopackage: tile row key columns are not integers")
+  }
+  if values[base].int_value.to_int() != z ||
+    values[base + 1].int_value.to_int() != x ||
+    values[base + 2].int_value.to_int() != y {
+    return Err("geopackage: index row does not match the requested tile")
+  }
+  Ok(Some(values[base + 3].bytes))
+}
+
+///|
+/// 全表遍历分支：索引缺失或不可用时按 (z, x, y) 线性查找。
+fn Geopackage::tile_from_table(
+  self : Geopackage,
+  z : Int32,
+  x : Int32,
+  y : Int32,
+) -> Result[Bytes?, String] {
   let rows = match
     @sqlite.read_table_values_paged(self.source, self.tile_root) {
     Ok(rows) => rows

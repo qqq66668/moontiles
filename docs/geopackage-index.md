@@ -1,51 +1,52 @@
 # GeoPackage 索引路径验证补记
 
-验证时间：2026-12-03
-回退点：`43edf1839942e5a16ba116d59a997a5411099b75`
+初版验证：2026-12-03　整改验证：2026-12-05
+初版回退点：`43edf1839942e5a16ba116d59a997a5411099b75`
 
-## 改动
+## 初版实现的问题
 
-`geopackage/geopackage.mbt`：
+2026-12-03 的版本在 `geopackage/geopackage.mbt` 里做了两件事：`Geopackage` 增加
+`index_root` 字段，`tile()` 在 `index_root >= 1` 时走索引。复现后发现两处问题：
 
-- `Geopackage` 结构体新增 `index_root : Int32` 字段。
-- `Geopackage::from_source` 在定位 `tile_root` 之后，遍历 schema 里的表项，
-  按「索引名包含瓦片表名」识别索引根页（覆盖 `tile_index`、`tiles_zxy`、`idx_tiles` 等命名），
-  写入 `index_root`；没有索引时保持 `0 - 1`。
-- `Geopackage::tile` 改为索引优先：`index_root >= 1` 时走
-  `@sqlite.find_rowid_by_index` 定位行号，再 `@sqlite.find_table_payload` 取正文；
-  无索引时才回退到 `@sqlite.read_table_values_paged` 全表扫描。
-- 新增 `fn contains_name(haystack : String, needle : String) -> Bool` 做子串判断。
+1. **索引分支不可达**：`from_source` 只把 `kind == "table"` 的 schema 项收进
+   `tables`，`kind == "index"` 的项从未进入候选集合，`index_root` 恒为 `0 - 1`。
+   此前三个 GeoPackage 用例能通过，走的是全表扫描，不是索引。
+2. **索引识别没有校验键布局**：初版按「索引名包含表名」识别索引，`tile_index`、
+   `tiles_zxy`、`idx_tiles` 都会命中；列序不同、覆盖索引多一列、`DESC` 或
+   `WHERE` 部分索引也会被当成 `(z, x, y)` 索引。`find_rowid_by_index` 在键布局
+   不符时返回 `Ok(None)`，调用方直接当成「瓦片不存在」。
 
-## 验证结果
+## 整改后的判据
 
-| # | 命令 | 退出码 | 结果 |
-| --- | --- | --- | --- |
-| 1 | moon fmt | 0 | 通过 |
-| 2 | moon fmt --check | 0 | 通过 |
-| 3 | moon check --target wasm-gc --deny-warn | 0 | 通过 |
-| 4 | moon build --target wasm-gc | 0 | 通过 |
-| 5 | moon test --target wasm-gc | 0 | Total tests: 119, passed: 119, failed: 0 |
-| 6 | moon test --target js | 0 | Total tests: 119, passed: 119, failed: 0 |
-| 7 | python tools/fixture_check.py | 0 | PASS 全部 fixture 哈希与来源一致 |
-| 8 | python tools/mutation_check.py | 0 | all 4 mutations were detected |
-| 9 | moon run cmd/moontiles（6 条断言） | 0 | CLI_ASSERT=pass (6/6) |
+- schema 里分别收集 `table` 与 `index`；索引必须同时满足：
+  - `sqlite_master.tbl_name` 等于 `gpkg_contents` 里的瓦片表名；
+  - `CREATE INDEX` 语句恰好声明 `(zoom_level, tile_column, tile_row)` 升序三列，
+    没有额外列、没有 `DESC`、没有 `WHERE`（`sqlite/index_declares_columns`）。
+- 不满足的索引不启用，`index_root` 保持 `0 - 1`，`tile()` 走
+  `@sqlite.read_table_values_paged` 全表扫描。
+- `find_rowid_by_index` 只接受「前三个整数 + 末列整数 rowid」的索引记录；
+  编码或布局不符返回错误，`tile()` 捕获后回退全表。
+- 索引命中后仍解码整行并核对 `zoom_level / tile_column / tile_row`，
+  防止索引语义不符时取错行。
+- 新增 `Geopackage::from_range(@sqlite.PageSource)`、`page_reads()`、
+  `reset_page_reads()`；`from_bytes` 行为不变。
 
-## 中途失败与修复
+## 回归测试
 
-首次实现按固定名字（`table_name + "_zxy"`、`"idx_" + table_name`）匹配索引，
-fixture 里的索引名是 `tile_index`，未被识别，导致 `geopackage_test.mbt` 三个用例变红：
+| 用例 | fixture | 断言 |
+| --- | --- | --- |
+| 索引命中且页读少 | `geopackage_index_zxy`（300 行，显式三列索引） | `tile(10, 137, 0)` 字节一致，`page_reads() < 10` |
+| 索引列序不同 | `geopackage_index_reordered`（60 行） | 不启用索引，回退全表后仍取到瓦片 |
+| 覆盖索引多一列 | `geopackage_index_covering`（60 行） | 不启用索引，回退全表后仍取到瓦片 |
+| 索引未命中 | `geopackage_index_zxy` | 返回 `Ok(None)`，不误报 |
+| 分页入口对拍 | `geopackage_index_zxy` | `from_range` 与 `from_bytes` 取到同一张瓦片 |
 
-```
-geopackage/geopackage_test.mbt:44 ("reads the zoom 0 tile") failed
-geopackage/geopackage_test.mbt:59 ("reads the zoom 1 tile") failed
-geopackage/geopackage_test.mbt:78 ("missing tile returns none") failed
-Total tests: 119, passed: 116, failed: 3.
-```
-
-改为「索引名包含表名」的子串匹配后恢复 119/119。
+fixture 由 `tools/fixtures.py` 的 `build_geopackage_index_zxy`、
+`build_geopackage_index_reordered`、`build_geopackage_index_covering` 生成，
+哈希见 `tools/fixtures.json` 与 `docs/fixtures.md`。
 
 ## 仍未解决
 
-- `find_rowid_by_index` 依赖索引 B 树里存的是 `(z, x, y)` 三列；GeoPackage 没有强制要求这种索引，
-  因此仍保留无索引时的全表回退路径。
-- 大表性能未实测（未构造万行级 fixture）。
+- `Geopackage` 的瓦片表列布局仍按「列数 >= 5 则第一列是 id」判断；要素表和非标准
+  列序不在本次范围。
+- 大表索引性能未做万行级实测；本次只保证正确性，不承诺性能。

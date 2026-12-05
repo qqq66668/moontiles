@@ -1,14 +1,14 @@
 # moontiles
 
-纯 MoonBit 的地图瓦片容器读取库：打开 PMTiles v3 单文件包与 MBTiles 1.3 数据库，取出瓦片与元数据。零 FFI，wasm-gc / js / native 同一套代码，Apache-2.0。
+纯 MoonBit 的地图瓦片容器读取库：打开 PMTiles v3 单文件包、MBTiles 1.3 与 GeoPackage 1.4 数据库，取出瓦片与元数据。零 FFI，wasm-gc / js / native 同一套代码，Apache-2.0。
 
 ## 能读什么
 
 | 容器 | 版本 | 读到什么 | 入口 |
 | --- | --- | --- | --- |
 | PMTiles | v3 | 头部全字段、列式目录与叶目录、run-length 展开、gzip 元数据、按 z/x/y 取瓦片（按 ```tile_compression``` 解压） | ```@pmtiles.PmtilesFile``` |
-| MBTiles | 1.3 | ```metadata``` 键值对、```tiles``` 表按 z/x/y 取瓦片（TMS 行号自动换算、有索引时走索引 B 树） | ```@mbtiles.Mbtiles``` |
-| GeoPackage | 1.4 | ```gpkg_contents``` 瓦片层记录、```gpkg_tile_matrix_set```、瓦片表按 z/x/y 取瓦片 | ```@geopackage.Geopackage``` |
+| MBTiles | 1.3 | ```metadata``` 键值对、```tiles``` 表按 z/x/y 取瓦片（TMS 行号自动换算；索引声明与查询键一致时走索引 B 树，未命中或布局不符时回退全表） | ```@mbtiles.Mbtiles``` |
+| GeoPackage | 1.4 | ```gpkg_contents``` 瓦片层记录、```gpkg_tile_matrix_set```、瓦片表按 z/x/y 取瓦片（索引声明与查询键一致时走索引 B 树，否则回退全表） | ```@geopackage.Geopackage``` |
 | SQLite | 3 | 文件头、B 树页头与单元指针、记录头与列值（整数/浮点/文本/二进制）、溢出页链、整表遍历 | ```@sqlite``` |
 
 包之间只向下依赖：```pmtiles``` 与 ```mbtiles``` 各自只用 ```sqlite``` 和 ```tilemath```；```geopackage``` 只用 ```sqlite```；```sqlite``` 可以单独拿去读任何 SQLite 文件。
@@ -46,11 +46,12 @@
 | 12 起偶数 | 二进制 | (n−12)/2 |
 | 13 起奇数 | 文本 | (n−13)/2 |
 
-## 三个只在容器层才会踩到的坑
+## 四个只在容器层才会踩到的坑
 
 1. **目录 offset 列不是增量累加**。值为 0 表示与上一项数据紧邻（上一项 offset 加 length），非 0 表示绝对偏移加一。按增量累加，4 项样例会解出 −1 / 99 / 16383 / 199。
 2. **tile_id 是 Hilbert 编号加层级前缀和**：```(4^z − 1) / 3 + hilbert(x, y)```。按行优先编号查目录，z=12 时偏差数百万条，表现为「瓦片明明存在却查不到」。
 3. **记录正文超过一页时要折回本地长度**：```M = ((U−12)·32/255)−23```，```U``` 为可用页大小；剩余部分沿 4 字节链指针读溢出页。直接拒绝会把合法数据库判成非法文件。
+4. **索引名像瓦片索引，不代表键就是 (z, x, y)**。只有建库语句恰好声明 ```(zoom_level, tile_column, tile_row)``` 升序三列时才启用索引；列序不同、覆盖索引多一列、```DESC``` 或部分索引一律回退全表。把任意索引当 (z, x, y) 用，会把实际存在的瓦片判成不存在。
 
 ## 安装
 
@@ -103,6 +104,8 @@ let tile = gpkg.tile(0, 0, 0)
 `````````moonbit
 let file = @pmtiles.PmtilesFile::from_range_reader(read_range)
 let db = @mbtiles.Mbtiles::from_range_reader(read_range)
+let source = @sqlite.PageSource::from_range(read_range)
+let gpkg = @geopackage.Geopackage::from_range(source)
 `````````
 
 ## 命令行
@@ -134,7 +137,7 @@ tile length4
 
 ## 测试与门禁
 
-119 个用例，```--target wasm-gc``` 与 ```--target js``` 各 119 passed；变异脚本把四处关键判断改错，四处都会让测试变红（4/4）。
+130 个用例，```--target wasm-gc``` 与 ```--target js``` 各 130 passed；变异脚本把五处关键判断改错，五处都会让测试变红（5/5）。
 
 `````````bash
 moon fmt --check
@@ -155,7 +158,7 @@ PMTiles 侧用参考实现 ```pmtiles``` 3.8.1 生成 fixture 并对拍：97 组
 
 ## 边界
 
-只读，不写入任何容器；不做瓦片渲染、投影变换与大地线计算；矢量瓦片内容原样透传、不解码。瓦片解压只支持 ```1```（none）与 ```2```（gzip）两个取值；```3```（brotli）与 ```4```（zstd）返回明确错误，不静默返回压缩字节。GeoPackage 只读瓦片层（```gpkg_contents``` 里 ```data_type = 'tiles'``` 的表），不读要素表，也不解析 ```gpkg_tile_matrix``` 的分级参数。
+只读，不写入任何容器；不做瓦片渲染、投影变换与大地线计算；矢量瓦片内容原样透传、不解码。索引只用于加速，取到行后仍核对三列，结果以瓦片表为准；声明不符的索引不走，直接全表扫描。瓦片解压只支持 ```1```（none）与 ```2```（gzip）两个取值；```3```（brotli）与 ```4```（zstd）返回明确错误，不静默返回压缩字节。GeoPackage 只读瓦片层（```gpkg_contents``` 里 ```data_type = 'tiles'``` 的表），不读要素表，也不解析 ```gpkg_tile_matrix``` 的分级参数。
 
 ## 许可与参考
 

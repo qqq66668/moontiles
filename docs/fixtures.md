@@ -20,6 +20,11 @@ python tools/fixture_check.py --bootstrap  # 改了 fixture 后更新清单
 | cmd/moontiles/main.mbt | 0 | 218 | 32d4655acf2aa029 | 参考实现或规范手写，不可再生成 |
 | cmd/moontiles/main.mbt | 1 | 1536 | 0ec2342d88513388 | tools/fixtures.py:build_cli_demo |
 | geopackage/geopackage_test.mbt | 0 | 3584 | bafd476cbb381851 | tools/fixtures.py:build_geopackage_tiles |
+| geopackage/index_fallback_test.mbt | 0 | 13312 | 61749ef6e7d7e972 | tools/fixtures.py:build_geopackage_index_zxy |
+| geopackage/index_fallback_test.mbt | 1 | 6144 | 0b7225a29787a439 | tools/fixtures.py:build_geopackage_index_reordered |
+| geopackage/index_fallback_test.mbt | 2 | 6144 | 77bb24fafd4b46f5 | tools/fixtures.py:build_geopackage_index_covering |
+| mbtiles/index_fallback_test.mbt | 0 | 4096 | acd6f31338622c33 | tools/fixtures.py:build_tiles_index_reordered |
+| mbtiles/index_fallback_test.mbt | 1 | 4096 | 4fdc22b836cd37cc | tools/fixtures.py:build_tiles_index_covering |
 | mbtiles/index_lookup_test.mbt | 0 | 31744 | dfd293b132f1d9e9 | tools/fixtures.py:build_tiles_indexed |
 | mbtiles/mbtiles_test.mbt | 0 | 1536 | 39ded3cb7c03c4c9 | tools/fixtures.py:build_metadata_and_tiles |
 | mbtiles/tile_test.mbt | 0 | 1536 | 6423560abc01dddd | tools/fixtures.py:build_tiles |
@@ -33,6 +38,8 @@ python tools/fixture_check.py --bootstrap  # 改了 fixture 后更新清单
 | sqlite/real_overflow_test.mbt | 0 | 4096 | e6530110bfafb59f | tools/fixtures.py:build_real_overflow |
 | sqlite/rows_test.mbt | 0 | 1024 | 37f4a08b6bf234b5 | tools/fixtures.py:build_metadata_only |
 | sqlite/sqlite_test.mbt | 0 | 100 | 239237e08f897d2a | 参考实现或规范手写，不可再生成 |
+
+共 21 条，其中可再生成 12 条。
 
 ## 两类来源的区别
 
