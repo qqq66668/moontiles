@@ -88,7 +88,7 @@ Error: [4015]
 
 `moon test --target native` 本地未执行成功：Windows 本机缺 MSVC（`cl.exe` / `clang-cl.exe`），
 退出码 -1，报 `Windows native backend requires MSVC Build Tools with C++ tools and Windows SDK`。
-native 由 CI 的 `test (native)` 作业覆盖。
+native 由 CI 的 `test (native)` 作业覆盖；第 7 节的 run `47477547958` 中该作业为 success。
 
 ## 5. 新增回归用例（11 个）
 
@@ -111,12 +111,29 @@ native 由 CI 的 `test (native)` 作业覆盖。
 ## 6. 回退点与提交作者
 
 - `PRE_REMEDIATION_HEAD = 8cb478e1de6a236bb34a13d0482587b6a4d23685`
-- 整改提交：`git log -1 --format=%H`（本文件所在提交）
+- 本记录验证的代码提交 = `b5acbaae367701ad0d52b232d882c6f03c93a390`
 - 如推送后发现问题：`git reset --hard 8cb478e1de6a236bb34a13d0482587b6a4d23685`
 - `git config user.name = qqq66668`
 - `git config user.email = qqq66668@users.noreply.github.com`
 
-## 7. 仍未确认
+## 7. CI 实测
+
+- run：`47477547958`
+- headSha：`b5acbaae367701ad0d52b232d882c6f03c93a390`
+- 页面：https://github.com/qqq66668/moontiles/actions/runs/47477547958
+- 结论：`success`
+
+| 作业 | 结论 |
+| --- | --- |
+| gate | success |
+| formats | success |
+| test (wasm-gc) | success |
+| test (js) | success |
+| test (native) | success |
+
+该 run 验证的是代码提交 `b5acbaa`；本文件第 6、7 节的引用更新不改变代码与门禁结果。
+
+## 8. 仍未确认
 
 - 驳回方具体用了哪个容器、哪条索引布局触发误判：未拿到审核原始日志；本次用构造 fixture
   复现了「索引绑定不上导致 `tile()` 返回 None」这一同类失败，但没有还原审核现场的字节。
