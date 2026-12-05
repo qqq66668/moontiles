@@ -181,7 +181,7 @@ pub fn Mbtiles::tile(
   if self.index_root >= 1 {
     match self.tile_from_index(z, x, tms_row) {
       Ok(Some(bytes)) => return Ok(Some(bytes))
-      Ok(None) => return Ok(None)
+      Ok(None) => ()
       Err(_) => ()
     }
   }

@@ -60,6 +60,13 @@
       "generator": "tiles_index_covering"
     },
     {
+      "file": "mbtiles/index_fallback_test.mbt",
+      "index": 2,
+      "bytes": 2048,
+      "sha256": "a5c51a328ef1b926d2468bb9f6483552423dbf97d7603b8484133830ff6b01f2",
+      "generator": "tiles_index_missing_entry"
+    },
+    {
       "file": "mbtiles/index_lookup_test.mbt",
       "index": 0,
       "bytes": 31744,

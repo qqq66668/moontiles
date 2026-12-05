@@ -103,6 +103,85 @@ def build_tiles_indexed(path):
     conn.close()
 
 
+def build_tiles_index_missing_entry(path):
+    """30 条瓦片行 + 标准三列唯一索引，但手工删掉索引叶页中键 (10,5,0) 的单元指针。
+
+    表内仍有该瓦片，索引里没有；索引命中返回 Ok(None) 后必须回退全表扫描。
+    """
+    conn = _open(path)
+    conn.execute("CREATE TABLE metadata (name text, value text)")
+    conn.execute(TILES_DDL)
+    conn.execute(
+        "CREATE UNIQUE INDEX tile_index ON tiles "
+        "(zoom_level, tile_column, tile_row)"
+    )
+    conn.execute("INSERT INTO metadata VALUES (?, ?)", ("format", "png"))
+    rows = [(10, i, 0, bytes([i % 256, 0xAB])) for i in range(30)]
+    conn.executemany("INSERT INTO tiles VALUES (?, ?, ?, ?)", rows)
+    conn.commit()
+    root = conn.execute(
+        "SELECT rootpage FROM sqlite_master WHERE name='tile_index'"
+    ).fetchone()[0]
+    conn.close()
+    raw = bytearray(pathlib.Path(path).read_bytes())
+    start = (root - 1) * PAGE_SIZE
+    page = raw[start:start + PAGE_SIZE]
+    if page[0] != 0x0A:
+        raise ValueError("index root is not a leaf index page")
+    count = int.from_bytes(page[3:5], "big")
+    pointers = [
+        int.from_bytes(page[8 + 2 * i:10 + 2 * i], "big") for i in range(count)
+    ]
+
+    def varint(buf, offset):
+        value = 0
+        for k in range(9):
+            b = buf[offset + k]
+            if k == 8:
+                return (value << 8) | b, offset + 9
+            value = (value << 7) | (b & 0x7F)
+            if not (b & 0x80):
+                return value, offset + k + 1
+        return value, offset + 9
+
+    target = None
+    for i, ptr in enumerate(pointers):
+        payload_len, body_start = varint(page, ptr)
+        body = page[body_start:body_start + payload_len]
+        header_len, cursor = varint(body, 0)
+        types = []
+        while cursor < header_len:
+            serial, cursor = varint(body, cursor)
+            types.append(serial)
+        values = []
+        pos = header_len
+        for serial in types:
+            if serial == 8:
+                values.append(0)
+            elif serial == 9:
+                values.append(1)
+            elif 1 <= serial <= 6:
+                width = {1: 1, 2: 2, 3: 3, 4: 4, 5: 6, 6: 8}[serial]
+                values.append(int.from_bytes(
+                    body[pos:pos + width], "big", signed=True
+                ))
+                pos += width
+            else:
+                values.append(None)
+        if values[:3] == [10, 5, 0]:
+            target = i
+            break
+    if target is None:
+        raise ValueError("index cell for (10,5,0) not found")
+    raw[start + 3:start + 5] = (count - 1).to_bytes(2, "big")
+    for i in range(target, count - 1):
+        raw[start + 8 + 2 * i:start + 10 + 2 * i] = raw[
+            start + 8 + 2 * (i + 1):start + 10 + 2 * (i + 1)
+        ]
+    pathlib.Path(path).write_bytes(raw)
+
+
+
 def build_tiles_index_reordered(path):
     """60 条瓦片行 + 列序为 (tile_row, tile_column, zoom_level) 的唯一索引。"""
     conn = _open(path)
@@ -299,6 +378,7 @@ BUILDERS = {
     "cli_demo": build_cli_demo,
     "tiles_indexed": build_tiles_indexed,
     "tiles_index_reordered": build_tiles_index_reordered,
+    "tiles_index_missing_entry": build_tiles_index_missing_entry,
     "tiles_index_covering": build_tiles_index_covering,
     "geopackage_tiles": build_geopackage_tiles,
     "geopackage_index_zxy": build_geopackage_index_zxy,
