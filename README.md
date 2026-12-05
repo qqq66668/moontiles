@@ -137,7 +137,7 @@ tile length4
 
 ## 测试与门禁
 
-130 个用例，```--target wasm-gc``` 与 ```--target js``` 各 130 passed；变异脚本把五处关键判断改错，五处都会让测试变红（5/5）。
+131 个用例，```--target wasm-gc``` 与 ```--target js``` 各 131 passed；变异脚本把五处关键判断改错，五处都会让测试变红（5/5）。
 
 `````````bash
 moon fmt --check

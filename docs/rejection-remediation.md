@@ -47,11 +47,27 @@ Error: [4015]
 这不是「tile() 返回 None」的直接复现，但说明「GeoPackage 索引优先」的声明同样超出实现；
 驳回意见二的同源问题在 GeoPackage 侧还多一层「入口缺失」。
 
+### 1.4 补充发现：表达式索引会被误当成普通列索引
+
+首轮整改后复核 `index_declares_columns`，发现列名后缀只排除了 `DESC`：
+`zoom_level + 1` 以 `zoom_level ` 开头、且不含 ` desc`，会被当成普通列 `zoom_level`。
+新增 `sqlite/schema_test.mbt` 先复现，修复前执行 `moon test sqlite --target wasm-gc`，退出码 2：
+
+```text
+[qqq66668/moontiles] test sqlite/schema_test.mbt:4 ("index declaration parser accepts only plain three-column indexes") failed: sqlite/schema_test.mbt:48:3-53:4@qqq66668/moontiles FAILED: `false` is not true
+Total tests: 47, passed: 46, failed: 1.
+```
+
+修复方式：列名之后只接受 `ASC` 与 `COLLATE <name>` 两种后缀，出现 `+`、`IS`、
+`coalesce(...)` 等其他词一律拒绝；同时把索引列清单的右括号改为按括号深度配对，
+避免 `WHERE` 中的括号干扰列清单截取。修复后 `sqlite/schema_test.mbt` 47/47 通过。
+
 ## 2. 阶段 B/C：修改内容
 
 | 文件 | 修改 | 对应要求 |
 | --- | --- | --- |
-| `sqlite/schema.mbt` | 新增 `index_declares_columns`：只接受恰好按顺序声明三列、无 `DESC`、无 `WHERE` 的索引语句 | 阶段 B：不把任意索引当 (z, x, y) 索引 |
+| `sqlite/schema.mbt` | 新增 `index_declares_columns`：只接受恰好按顺序声明三列、无 `DESC`、无 `WHERE` 的索引语句；列名后缀只允许 `ASC` / `COLLATE`，表达式索引（如 `zoom_level + 1`）返回 false | 阶段 B：不把任意索引当 (z, x, y) 索引 |
+| `sqlite/schema_test.mbt` | 新增判据单元测试：引用符、`ASC`、`COLLATE` 接受；列序不同、额外列、`DESC`、`WHERE`、`+`、`IS NULL`、`coalesce` 拒绝 | 阶段 B：新判据有负例 |
 | `sqlite/paged.mbt` | `compare_index_values` 改为 `compare_index_key`；新增 `index_key_of`，只接受前三个整数加末列整数 rowid，否则返回错误 | 阶段 B：索引函数校验键布局，不匹配时返回错误供调用方回退 |
 | `mbtiles/mbtiles.mbt` | 索引识别改用 `index_declares_columns`；`tile()` 拆成索引分支与全表分支；命中后核对三列；索引错误回退全表 | 阶段 B：修索引误判 |
 | `geopackage/geopackage.mbt` | schema 分别收集 `table` 与 `index`；索引必须属于瓦片表且声明三列；`from_source` 改为公开 `from_range(PageSource)`；新增 `page_reads` / `reset_page_reads`；`tile()` 同样拆分并核对三列 | 阶段 B、阶段 C |
@@ -65,7 +81,7 @@ Error: [4015]
 ## 3. 阶段 D：文档与声明
 
 - `README.md`：「有索引时走索引 B 树」改为「索引声明与查询键一致时走索引 B 树，未命中或布局不符时回退全表」；
-  新增第 4 个容器层坑；流式示例补 `Geopackage::from_range`；用例数 119 → 130，变异 4/4 → 5/5。
+  新增第 4 个容器层坑；流式示例补 `Geopackage::from_range`；用例数 119 → 131，变异 4/4 → 5/5。
 - `CHANGELOG.md`：新增「未发布」段，记录索引误判、GeoPackage 索引分支不可达、`from_range` 与测试变化。
 - `docs/geopackage-index.md`：改写为整改后的判据、回归测试表与仍未解决项；不再保留「按索引名识别」的旧说法。
 - `docs/fixtures.md`：新增 5 条 fixture 的来源、字节数与哈希；总数 16 → 21。
@@ -80,8 +96,8 @@ Error: [4015]
 | 2 | `moon fmt --check` | 0 | 通过 |
 | 3 | `moon check --target wasm-gc --deny-warn` | 0 | 通过，无输出 |
 | 4 | `moon build --target wasm-gc` | 0 | 产物 `_build/wasm-gc/debug/build/cmd/moontiles/moontiles.wasm` |
-| 5 | `moon test --target wasm-gc` | 0 | Total tests: 130, passed: 130, failed: 0 |
-| 6 | `moon test --target js` | 0 | Total tests: 130, passed: 130, failed: 0 |
+| 5 | `moon test --target wasm-gc` | 0 | Total tests: 131, passed: 131, failed: 0 |
+| 6 | `moon test --target js` | 0 | Total tests: 131, passed: 131, failed: 0 |
 | 7 | `py -3.14 tools/fixture_check.py` | 0 | PASS 全部 fixture 哈希与来源一致；21 条，可再生成 12 条 |
 | 8 | `py tools/mutation_check.py` | 0 | all 5 mutations were detected |
 | 9 | `moon run cmd/moontiles --target wasm-gc` | 0 | CLI_ASSERT=pass (6/6) |
@@ -90,10 +106,11 @@ Error: [4015]
 退出码 -1，报 `Windows native backend requires MSVC Build Tools with C++ tools and Windows SDK`。
 native 由 CI 的 `test (native)` 作业覆盖；第 7 节的 run `47477547958` 中该作业为 success。
 
-## 5. 新增回归用例（11 个）
+## 5. 新增回归用例（12 个）
 
 | 文件 | 用例 | 断言 |
 | --- | --- | --- |
+| `sqlite/schema_test.mbt` | index declaration parser accepts only plain three-column indexes | 引用符、`ASC`、`COLLATE` 接受；列序不同、额外列、`DESC`、`WHERE`、`+`、`IS NULL`、`coalesce` 拒绝 |
 | `mbtiles/index_fallback_test.mbt` | finds a tile through a reordered index | 列序不同仍取到，字节为 `[37, 0xcd]` |
 | 同上 | reordered index still reports a missing tile | 确实不存在返回 `None` |
 | 同上 | finds a tile through a covering index | 覆盖索引多一列仍取到，字节为 `[37, 0xce]` |
@@ -106,7 +123,7 @@ native 由 CI 的 `test (native)` 作业覆盖；第 7 节的 run `47477547958` 
 | `geopackage/range_reader_test.mbt` | reads a geopackage through a range reader | `PageSource::from_range` → `from_range` → 取到 z0 瓦片 |
 | 同上 | range reader and from_bytes return the same geopackage tile | 两个入口字节一致 |
 
-总数 119 + 11 = 130。
+总数 119 + 12 = 131。
 
 ## 6. 回退点与提交作者
 

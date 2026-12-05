@@ -8,7 +8,7 @@
 - `find_rowid_by_index` 只接受前三个整数加末列整数 rowid 的索引记录；布局或编码不符返回错误，调用方回退全表。
 - GeoPackage：修正索引识别只遍历 `table` 项、从不收集 `index` 项的问题（此前 `index_root` 恒为 -1，索引分支不可达）。
 - GeoPackage 新增 `Geopackage::from_range(@sqlite.PageSource)` 与 `page_reads()` / `reset_page_reads()`；`from_bytes` 行为不变。
-- 测试：新增 11 个用例（索引列序、覆盖索引、GeoPackage 索引命中与回退、分页入口对拍），总数 119 → 130；变异检查新增索引布局判据，4 → 5。
+- 测试：新增 12 个用例（索引列序、覆盖索引、GeoPackage 索引命中与回退、分页入口对拍、索引声明判据单元测试），总数 119 → 131；变异检查新增索引布局判据，4 → 5。
 - 文档：README、docs/geopackage-index.md 改为「索引命中时加速；未命中或布局不符时回退全表」。
 
 ## 0.2.0

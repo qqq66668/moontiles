@@ -10,14 +10,21 @@ pub fn index_declares_columns(sql : String, columns : Array[String]) -> Bool {
     Some(i) => i
     None => return false
   }
+  let mut depth = 0
   let mut close = -1
-  let mut i = lower.length() - 1
-  while i > open {
-    if lower[i:i + 1] == ")" {
-      close = i
-      break
+  let mut i = open
+  while i < lower.length() {
+    let ch = lower[i:i + 1]
+    if ch == "(" {
+      depth = depth + 1
+    } else if ch == ")" {
+      depth = depth - 1
+      if depth == 0 {
+        close = i
+        break
+      }
     }
-    i = i - 1
+    i = i + 1
   }
   if close <= open {
     return false
@@ -43,17 +50,69 @@ pub fn index_declares_columns(sql : String, columns : Array[String]) -> Bool {
 ///|
 /// 单个索引列声明是否就是 name；允许 ASC / COLLATE 后缀与常见引用符，拒绝 DESC。
 fn column_declared_as(text : StringView, name : String) -> Bool {
-  let plain = text.to_owned()
+  let plain = text.trim().to_owned()
   if plain == name {
     return true
   }
-  let lower = text.to_lower().to_owned()
-  let matched = lower.has_prefix(name + " ") ||
-    lower.has_prefix("\"" + name + "\"") ||
-    lower.has_prefix("`" + name + "`") ||
-    lower.has_prefix("[" + name + "]")
-  if !matched {
+  let lower = plain.to_lower()
+  if lower.has_prefix(name) {
+    if plain.length() == name.length() {
+      return true
+    }
+    let next = plain[name.length():name.length() + 1]
+    if next == " " || next == "\t" || next == "\n" || next == "\r" {
+      return suffix_is_plain(plain[name.length():])
+    }
     return false
   }
-  !lower.contains(" desc")
+  if lower.has_prefix("\"" + name + "\"") ||
+    lower.has_prefix("`" + name + "`") ||
+    lower.has_prefix("[" + name + "]") {
+    return suffix_is_plain(plain[name.length() + 2:])
+  }
+  false
+}
+
+///|
+/// 列名之后只允许 ASC 与 COLLATE <name>；出现 `+`、`IS`、`DESC` 等任何其他词都拒绝，
+/// 避免把 `zoom_level + 1` 这类表达式索引当成普通列索引。
+fn suffix_is_plain(suffix : StringView) -> Bool {
+  let lower = suffix.trim().to_lower()
+  let tokens : Array[String] = []
+  for part in lower.split(" ") {
+    let token = part.trim().to_owned()
+    if token.length() > 0 {
+      tokens.push(token)
+    }
+  }
+  let mut i = 0
+  let mut seen_asc = false
+  let mut seen_collate = false
+  let mut ok = true
+  while i < tokens.length() && ok {
+    let token = tokens[i]
+    if token == "asc" {
+      if seen_asc {
+        ok = false
+      } else {
+        seen_asc = true
+        i = i + 1
+      }
+    } else if token == "collate" {
+      if seen_collate || i + 1 >= tokens.length() {
+        ok = false
+      } else {
+        let next = tokens[i + 1]
+        if next == "asc" || next == "desc" || next == "collate" {
+          ok = false
+        } else {
+          seen_collate = true
+          i = i + 2
+        }
+      }
+    } else {
+      ok = false
+    }
+  }
+  ok
 }
