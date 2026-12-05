@@ -38,7 +38,8 @@
 | 索引命中且页读少 | `geopackage_index_zxy`（300 行，显式三列索引） | `tile(10, 137, 0)` 字节一致，`page_reads() < 10` |
 | 索引列序不同 | `geopackage_index_reordered`（60 行） | 不启用索引，回退全表后仍取到瓦片 |
 | 覆盖索引多一列 | `geopackage_index_covering`（60 行） | 不启用索引，回退全表后仍取到瓦片 |
-| 索引未命中 | `geopackage_index_zxy` | 返回 `Ok(None)`，不误报 |
+| 索引未命中 | `geopackage_index_zxy` | 索引未命中后回退全表；全表也没有才返回 `Ok(None)` |
+| 索引漏条目 | `tiles_index_missing_entry`（MBTiles，30 行，叶页删一条指针） | 表内仍存在的瓦片经回退取到，不被判成 `None` |
 | 分页入口对拍 | `geopackage_index_zxy` | `from_range` 与 `from_bytes` 取到同一张瓦片 |
 
 fixture 由 `tools/fixtures.py` 的 `build_geopackage_index_zxy`、

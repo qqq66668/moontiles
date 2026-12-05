@@ -5,6 +5,7 @@
 修复索引误判与 GeoPackage 分页入口缺失（驳回整改）。
 
 - MBTiles / GeoPackage：只有建库语句恰好声明 `(zoom_level, tile_column, tile_row)` 升序三列时才启用索引；列序不同、覆盖索引、`DESC`、部分索引一律回退全表，不再把实际存在的瓦片判成 `None`。
+- 索引命中但返回 `Ok(None)`（索引缺条目、页损坏等）时同样回退全表扫描，只有全表也查不到才返回 `None`；代价是索引用作加速而不再作为存在性判据。
 - `find_rowid_by_index` 只接受前三个整数加末列整数 rowid 的索引记录；布局或编码不符返回错误，调用方回退全表。
 - GeoPackage：修正索引识别只遍历 `table` 项、从不收集 `index` 项的问题（此前 `index_root` 恒为 -1，索引分支不可达）。
 - GeoPackage 新增 `Geopackage::from_range(@sqlite.PageSource)` 与 `page_reads()` / `reset_page_reads()`；`from_bytes` 行为不变。
