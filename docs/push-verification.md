@@ -82,6 +82,40 @@ CI 侧 gate 的失败原因不是本地工具链问题：新版 MoonBit 把 `Int
 - 最新提交以 `git log -1` 为准；本文件自身的引用更新不改变门禁结果
 - 如推送后发现问题：`git reset --hard 505386a`
 
+## 索引未命中回退（2026-12-05）
+
+本地验证全部通过后才推送。验证时间：2026-12-05；工具链同上。
+
+### 门禁结果（本地，推送前）
+
+| 门禁 | 退出码 | 结果 |
+| --- | --- | --- |
+| `moon fmt` | 0 | 无差异 |
+| `moon fmt --check` | 0 | 无差异 |
+| `moon check --target wasm-gc --deny-warn` | 0 | 通过 |
+| `moon build --target wasm-gc` | 0 | 产出 `cmd/moontiles/moontiles.wasm` |
+| `moon test --target wasm-gc` | 0 | 132 / 132 |
+| `moon test --target js` | 0 | 132 / 132 |
+| `python tools/fixture_check.py` | 0 | PASS，清单 22 条 |
+| `python tools/mutation_check.py` | 0 | 5 / 5 全部检出 |
+
+### 改动
+
+1. `mbtiles/mbtiles.mbt` 与 `geopackage/geopackage.mbt` 的 `tile()`：索引返回 `Ok(None)` 不再直接返回 `None`，落到全表扫描分支；索引命中仍先核对三列。
+2. 新增 fixture `tiles_index_missing_entry`（30 行，标准三列索引，叶页删掉 `(10,5,0)` 的单元指针，表内保留该瓦片）。
+3. 回归用例 `index miss falls back to table scan`：`tile(10,5,1023)` 取到 `[0x05, 0xAB]`。
+4. `CHANGELOG.md`、`docs/geopackage-index.md` 记录新语义与用例。
+
+### 回退点
+
+- PRE_PUSH_HEAD = `723a90c99bbf89375a5a0e591f5a20817d2a5d61`
+- 本次推送代码提交 = `476d23856e327540cfe782b4958db426cdbcd2c9`（fix）、`b72bc513b7b6fab8dbd5139ec18a717acc062ef9`（docs）
+- 如推送后发现问题：`git reset --hard 723a90c`
+
+### CI
+
+- run `47482340189`：gate、test (wasm-gc)、test (js)、test (native)、formats 均 success。
+
 ## 提交作者
 
 - git config user.name = qqq66668
